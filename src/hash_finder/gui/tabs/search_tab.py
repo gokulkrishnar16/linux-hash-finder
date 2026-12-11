@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -37,13 +38,22 @@ from ..theme import monospace_font
 from ..workers import HashSearchWorker, start_worker
 
 
+def _safe_csv_cell(value: str) -> str:
+    """Neutralize spreadsheet formula injection characters in CSV cells."""
+    if value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{value}"
+    return value
+
+
 def open_containing_folder(file_path: Path) -> None:
     """Open the parent folder in the desktop file manager."""
     folder = file_path.parent if file_path.is_file() else file_path
     if os.name == "posix":
-        subprocess.Popen(["xdg-open", str(folder)])
-    else:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+        xdg_open = shutil.which("xdg-open")
+        if xdg_open:
+            subprocess.Popen([xdg_open, str(folder)])
+            return
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
 
 class SearchTab(QWidget):
@@ -329,7 +339,13 @@ class SearchTab(QWidget):
                 writer = csv.writer(handle)
                 writer.writerow(["file_name", "algorithm", "size_bytes", "digest", "full_path"])
                 for h in self._hits:
-                    writer.writerow([h.path.name, h.algorithm, h.size, h.digest, str(h.path)])
+                    writer.writerow([
+                        _safe_csv_cell(h.path.name),
+                        h.algorithm,
+                        h.size,
+                        h.digest,
+                        _safe_csv_cell(str(h.path)),
+                    ])
         else:
             payload = [
                 {

@@ -71,3 +71,26 @@ def test_find_duplicates_three_stage(tmp_path: Path) -> None:
 
 def test_parse_extensions() -> None:
     assert parse_extensions(".iso, tar.gz ; .DEB ") == (".iso", ".tar.gz", ".deb")
+
+
+def test_follow_symlinks_cycle_protection(tmp_path: Path) -> None:
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    target = sub / "data.bin"
+    target.write_bytes(b"cycle-test")
+    loop = sub / "loop"
+    try:
+        loop.symlink_to(tmp_path, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        # Windows without Developer Mode / privileges may disallow symlinks
+        return
+
+    digest = hashlib.sha256(b"cycle-test").hexdigest()
+    res = find_files_by_hash(
+        tmp_path,
+        [digest],
+        algorithm="SHA-256",
+        options=ScanOptions(recursive=True, follow_symlinks=True),
+    )
+    assert len(res.hits) == 1
+    assert res.hits[0].path == target

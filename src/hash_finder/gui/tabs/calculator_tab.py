@@ -377,7 +377,15 @@ class CalculatorTab(QWidget):
         )
         if not file_path:
             return
-        content = Path(file_path).read_text(encoding="utf-8", errors="ignore")
+        checksum_path = Path(file_path)
+        if checksum_path.stat().st_size > 5 * 1024 * 1024:
+            QMessageBox.warning(
+                self,
+                "File Too Large",
+                "Checksum manifest files larger than 5 MiB are not supported.",
+            )
+            return
+        content = checksum_path.read_text(encoding="utf-8", errors="ignore")
         entries = parse_checksum_file(content)
         if not entries:
             QMessageBox.warning(self, "No Checksums Found", "Could not parse any checksum lines in that file.")

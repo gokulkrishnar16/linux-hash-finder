@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import pytest
+
 from hash_finder.core.trash import move_to_trash
 from hash_finder.core.wordlist import _md4_digest, lookup_wordlist
 
@@ -43,3 +45,12 @@ def test_move_to_trash_freedesktop_layout(tmp_path: Path, monkeypatch) -> None:
     info_file = xdg_data / "Trash" / "info" / f"{trashed.name}.trashinfo"
     assert info_file.exists()
     assert "DeletionDate=" in info_file.read_text(encoding="utf-8")
+
+
+def test_move_to_trash_rejects_directories_and_missing_files(tmp_path: Path) -> None:
+    folder = tmp_path / "subdir"
+    folder.mkdir()
+    with pytest.raises(IsADirectoryError):
+        move_to_trash(folder)
+    with pytest.raises(FileNotFoundError):
+        move_to_trash(tmp_path / "does_not_exist.txt")

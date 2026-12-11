@@ -10,6 +10,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 
 from hash_finder.gui.main_window import MainWindow
+from hash_finder.gui.tabs.search_tab import _safe_csv_cell
+
+
+def test_safe_csv_cell_neutralizes_formulas() -> None:
+    assert _safe_csv_cell("=CMD()") == "'=CMD()"
+    assert _safe_csv_cell("+1+1") == "'+1+1"
+    assert _safe_csv_cell("-2+3") == "'-2+3"
+    assert _safe_csv_cell("@SUM(A1)") == "'@SUM(A1)"
+    assert _safe_csv_cell("normal_file.iso") == "normal_file.iso"
 
 
 def test_main_window_smoke(tmp_path: Path) -> None:

@@ -116,9 +116,15 @@ def _iter_files(
     errors: list[str],
     cancel_event: threading.Event | None = None,
 ) -> Iterable[tuple[Path, int]]:
-    """Fast iterative directory traversal using os.scandir."""
+    """Fast iterative directory traversal using os.scandir with symlink-cycle protection."""
     root_resolved = str(root.resolve())
     stack: list[Path] = [root]
+    visited_dirs: set[tuple[int, int]] = set()
+    try:
+        root_stat = root.stat()
+        visited_dirs.add((root_stat.st_dev, root_stat.st_ino))
+    except OSError:
+        pass
 
     while stack:
         if cancel_event is not None and cancel_event.is_set():
@@ -150,6 +156,12 @@ def _iter_files(
                                 and str(entry_path) in _VIRTUAL_LINUX_ROOTS
                             ):
                                 continue
+                            if options.follow_symlinks:
+                                dir_stat = entry.stat(follow_symlinks=True)
+                                dir_id = (dir_stat.st_dev, dir_stat.st_ino)
+                                if dir_id in visited_dirs:
+                                    continue
+                                visited_dirs.add(dir_id)
                             stack.append(entry_path)
                             continue
 

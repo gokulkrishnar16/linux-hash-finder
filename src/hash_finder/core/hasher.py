@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import re
 import threading
 import zlib
@@ -49,9 +50,9 @@ HEX_LENGTH_CANDIDATES: dict[int, tuple[str, ...]] = {
     128: ("SHA-512", "SHA3-512", "BLAKE2b"),
 }
 
-_GNU_CHECKSUM_RE = re.compile(r"^\s*([0-9a-fA-F]{8,128})\s+[* ]?(.+?)\s*$")
+_GNU_CHECKSUM_RE = re.compile(r"^([0-9a-fA-F]{8,128})\s+[* ]?(.+)$")
 _BSD_CHECKSUM_RE = re.compile(
-    r"^\s*([A-Za-z0-9_-]+)\s*\((.+?)\)\s*=\s*([0-9a-fA-F]{8,128})\s*$"
+    r"^([A-Za-z0-9_-]+)\s*\((.+?)\)\s*=\s*([0-9a-fA-F]{8,128})$"
 )
 
 
@@ -182,10 +183,10 @@ def compute_partial_hash(
 
 
 def verify_hash(computed: str, expected: str) -> bool:
-    """Case-insensitive constant-style comparison of two normalized hex digests."""
+    """Case-insensitive constant-time comparison of two normalized hex digests."""
     left = normalize_hash(computed)
     right = normalize_hash(expected)
-    return bool(left) and left == right
+    return bool(left) and hmac.compare_digest(left, right)
 
 
 def parse_checksum_file(content: str) -> list[ChecksumEntry]:

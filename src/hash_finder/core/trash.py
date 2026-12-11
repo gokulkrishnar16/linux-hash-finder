@@ -11,8 +11,11 @@ from pathlib import Path
 
 
 def _freedesktop_trash_dir() -> Path:
-    data_home = os.environ.get("XDG_DATA_HOME")
-    base = Path(data_home) if data_home else Path.home() / ".local" / "share"
+    data_home = os.environ.get("XDG_DATA_HOME", "")
+    if data_home and Path(data_home).is_absolute():
+        base = Path(data_home)
+    else:
+        base = Path.home() / ".local" / "share"
     return base / "Trash"
 
 
@@ -29,21 +32,24 @@ def _unique_trash_name(files_dir: Path, info_dir: Path, original_name: str) -> s
 
 def move_to_trash(target: str | Path) -> Path:
     """
-    Move a file safely to the user's Trash.
+    Move a regular file safely to the user's Trash without dereferencing symlinks.
 
     On Linux, tries `gio trash` first, then writes a spec-compliant
     Freedesktop.org Trash entry under `~/.local/share/Trash`.
-    Returns the destination path inside Trash (or Path where moved).
+    Returns the destination path inside Trash.
     """
-    path = Path(target).resolve()
-    if not path.exists():
+    # Use abspath instead of resolve() so symlinks are never dereferenced to their target
+    path = Path(os.path.abspath(target))
+    if not path.exists() and not path.is_symlink():
         raise FileNotFoundError(f"File not found: {path}")
+    if path.is_dir() and not path.is_symlink():
+        raise IsADirectoryError(f"Refusing to trash a directory: {path}")
 
     if os.name == "posix":
         gio = shutil.which("gio")
         if gio:
             proc = subprocess.run(
-                [gio, "trash", str(path)],
+                [gio, "trash", "--", str(path)],
                 capture_output=True,
                 text=True,
                 check=False,
