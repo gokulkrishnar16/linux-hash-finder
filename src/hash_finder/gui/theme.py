@@ -12,6 +12,10 @@ QMainWindow, QWidget {
     font-size: 13px;
 }
 
+QLabel, QCheckBox {
+    background-color: transparent;
+}
+
 QFrame#Sidebar {
     background-color: #161B22;
     border-right: 1px solid #30363D;

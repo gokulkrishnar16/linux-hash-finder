@@ -14,6 +14,7 @@
 [![Built With](https://img.shields.io/badge/Built%20with-AI%20Vibe%20Coding-A855F7.svg)](#ai-vibe-coding-disclosure)
 
 [Downloads](#pre-built-downloads) •
+[Screenshots](#screenshots) •
 [Features](#features) •
 [Installation](#installation) •
 [Usage](#usage) •
@@ -30,6 +31,16 @@
 
 > [!NOTE]
 > **100% Offline & Zero Telemetry:** Every hash computation, directory scan, and wordlist lookup runs locally on your machine. No file paths, digests, or analytics ever leave your system.
+
+---
+
+## Screenshots
+
+| Hash Calculator & Verifier | Find Files by Target Hash |
+| :---: | :---: |
+| ![Hash Calculator](docs/screenshots/calculator.png) | ![Find by Hash](docs/screenshots/search.png) |
+| **3-Stage Duplicate Finder** | **Hash Identifier & Wordlist Lookup** |
+| ![Duplicate Finder](docs/screenshots/duplicates.png) | ![Hash Identifier](docs/screenshots/identifier.png) |
 
 ---
 
