@@ -1,6 +1,6 @@
 # Linux Hash Finder
 
-A modern dark-themed **PySide6** desktop GUI for Linux to calculate and verify file/text hashes, search directories for files matching a target hash, detect duplicate files safely, and identify unknown hash formats.
+A modern dark-themed **PySide6** desktop GUI for **Linux and Windows** to calculate and verify file/text hashes, search directories for files matching a target hash, detect duplicate files safely, and identify unknown hash formats.
 
 ---
 
@@ -23,7 +23,7 @@ A modern dark-themed **PySide6** desktop GUI for Linux to calculate and verify f
    - **Stage 1:** Group files by exact byte size.
    - **Stage 2:** Compute fast partial BLAKE2b (head + tail) for size collisions.
    - **Stage 3:** Confirm duplicates with a full cryptographic hash (`BLAKE2b`, `SHA-256`, `SHA-512`, `MD5`, `SHA-1`).
-   - Quick-select helpers (**Keep Oldest**, **Keep Shortest Path**) and safe Freedesktop.org **Move to Trash** (`gio trash` or `~/.local/share/Trash`) with confirmation.
+   - Quick-select helpers (**Keep Oldest**, **Keep Shortest Path**) and safe Trash/Recycle Bin integration (Freedesktop.org `gio trash` / `~/.local/share/Trash` on Linux, Windows Recycle Bin via Shell API on Windows) with confirmation.
 
 4. **Hash Type Identifier & Local Wordlist Lookup**
    - Identifies modular crypt, KDF, and raw digest formats (`bcrypt`, `Argon2`, `yescrypt $y$`, `sha512crypt $6$`, `sha256crypt $5$`, `md5crypt $1$`, `Apache APR1`, `Django PBKDF2`, `MySQL`, `LDAP SSHA`, `OCI/Docker sha256:`, `NTLM`, `MD5`, `SHA-1`, `SHA-256`, `SHA-512`, `BLAKE2b`, `CRC32`) with Hashcat mode and John the Ripper format hints.
@@ -33,9 +33,9 @@ A modern dark-themed **PySide6** desktop GUI for Linux to calculate and verify f
 
 ## Requirements
 
-- **OS:** Linux (Ubuntu, Debian, Kali, Linux Mint, Fedora, Arch, or Windows 10/11 WSL2)
+- **OS:** Linux (Ubuntu, Debian, Kali, Linux Mint, Fedora, Arch), Windows 10/11, or WSL2
 - **Python:** 3.10 or newer
-- **GUI Runtime:** Qt6 dependencies (`libxcb-cursor0`, `libegl1`, `libxkbcommon-x11-0`, and `libgl1` on minimal/WSL installs)
+- **GUI Runtime:** PySide6 (includes Qt6 runtime; minimal Linux installs also need `libxcb-cursor0`, `libegl1`, `libxkbcommon-x11-0`, and `libgl1`)
 
 ### Distro System Packages (Optional Pre-Check)
 `install.sh` checks and installs missing `python3-venv` and Qt `xcb` packages automatically, or you can install them upfront:
@@ -102,7 +102,32 @@ sudo apt-get update && sudo apt-get install -y libgl1 libxcb-cursor0 libegl1 lib
 
 ---
 
-### Option 3: Manual Virtual Environment Install
+### Option 3: Windows 10 / 11 (Native)
+
+```powershell
+git clone https://github.com/gokulkrishnar16/linux-hash-finder.git
+cd linux-hash-finder
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+What `install.ps1` does:
+1. Creates `.venv\` and installs `linux-hash-finder` + `PySide6` (uses `uv` if available, otherwise `py -3`/`python`).
+2. Creates a **Hash Finder** shortcut in your Windows Start Menu (launched via `pythonw.exe` with no console window).
+
+Launch on Windows anytime:
+- Open **Hash Finder** from the Windows Start Menu, or double-click `run_windows.bat`.
+- Or run from PowerShell:
+  ```powershell
+  .\.venv\Scripts\pythonw.exe -m hash_finder.main
+  ```
+- Pass a file or folder directly on launch:
+  ```powershell
+  .\.venv\Scripts\pythonw.exe -m hash_finder.main "C:\Users\you\Downloads"
+  ```
+
+---
+
+### Option 4: Manual Virtual Environment Install
 
 Make sure you are inside the `linux-hash-finder` directory (where `pyproject.toml` lives):
 
@@ -188,11 +213,18 @@ QT_QPA_PLATFORM=offscreen pytest -v
 
 ## Uninstall
 
+**Linux:**
 ```bash
 rm -f ~/.local/bin/hash-finder
 rm -f ~/.local/share/applications/hash-finder.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/hash-finder.svg
 rm -rf ~/linux-hash-finder
+```
+
+**Windows (PowerShell):**
+```powershell
+Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Hash Finder.lnk" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force .\linux-hash-finder
 ```
 
 ## License

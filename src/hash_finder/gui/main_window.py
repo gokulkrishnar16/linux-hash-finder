@@ -49,7 +49,7 @@ class MainWindow(QMainWindow):
 
         title = QLabel("HASH FINDER")
         title.setObjectName("AppTitle")
-        subtitle = QLabel("Linux Integrity & Audit Suite")
+        subtitle = QLabel("Integrity & Hash Audit Suite")
         subtitle.setObjectName("AppSubtitle")
         side_layout.addWidget(title)
         side_layout.addWidget(subtitle)

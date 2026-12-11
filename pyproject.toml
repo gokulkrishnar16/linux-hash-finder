@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "linux-hash-finder"
 version = "1.0.0"
-description = "All-in-one Linux GUI utility for file hashing, target-hash file search, duplicate detection, and hash type identification."
+description = "Cross-platform Linux & Windows GUI utility for file hashing, target-hash file search, duplicate detection, and hash type identification."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
     { name = "Linux Hash Finder Contributors" }
 ]
-keywords = ["linux", "hash", "sha256", "checksum", "duplicate-finder", "pyside6", "gui"]
+keywords = ["linux", "windows", "hash", "sha256", "checksum", "duplicate-finder", "pyside6", "gui"]
 dependencies = [
     "PySide6>=6.6.0",
 ]

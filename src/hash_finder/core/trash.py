@@ -1,7 +1,9 @@
-"""Safe Freedesktop.org Trash support for Linux (with cross-platform fallback)."""
+"""Cross-platform Trash / Recycle Bin support (Linux Freedesktop + Windows Shell)."""
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.wintypes as wintypes
 import os
 import shutil
 import subprocess
@@ -30,13 +32,50 @@ def _unique_trash_name(files_dir: Path, info_dir: Path, original_name: str) -> s
     return candidate
 
 
+def _windows_recycle_bin(path: Path) -> Path:
+    """Move a file to the Windows Recycle Bin using SHFileOperationW."""
+    class _SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [
+            ("hwnd", wintypes.HWND),
+            ("wFunc", wintypes.UINT),
+            ("pFrom", wintypes.LPCWSTR),
+            ("pTo", wintypes.LPCWSTR),
+            ("fFlags", ctypes.c_uint16),
+            ("fAnyOperationsAborted", wintypes.BOOL),
+            ("hNameMappings", wintypes.LPVOID),
+            ("lpszProgressTitle", wintypes.LPCWSTR),
+        ]
+
+    FO_DELETE = 0x0003
+    FOF_SILENT = 0x0004
+    FOF_NOCONFIRMATION = 0x0010
+    FOF_ALLOWUNDO = 0x0040
+    FOF_NOERRORUI = 0x0400
+
+    # Double-null-terminated string buffer required by SHFileOperationW
+    from_buf = ctypes.create_unicode_buffer(str(path) + "\0")
+    op = _SHFILEOPSTRUCTW()
+    op.hwnd = None
+    op.wFunc = FO_DELETE
+    op.pFrom = ctypes.cast(from_buf, wintypes.LPCWSTR)
+    op.pTo = None
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+    op.fAnyOperationsAborted = False
+    op.hNameMappings = None
+    op.lpszProgressTitle = None
+
+    result = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if result != 0 or op.fAnyOperationsAborted:
+        raise OSError(f"Windows Recycle Bin operation failed with code {result}")
+    return path
+
+
 def move_to_trash(target: str | Path) -> Path:
     """
-    Move a regular file safely to the user's Trash without dereferencing symlinks.
+    Move a regular file safely to Trash / Recycle Bin without dereferencing symlinks.
 
-    On Linux, tries `gio trash` first, then writes a spec-compliant
-    Freedesktop.org Trash entry under `~/.local/share/Trash`.
-    Returns the destination path inside Trash.
+    - On Windows (unless XDG_DATA_HOME is explicitly set): uses Windows Recycle Bin.
+    - On Linux: tries `gio trash -- <path>`, then Freedesktop.org `~/.local/share/Trash`.
     """
     # Use abspath instead of resolve() so symlinks are never dereferenced to their target
     path = Path(os.path.abspath(target))
@@ -44,6 +83,9 @@ def move_to_trash(target: str | Path) -> Path:
         raise FileNotFoundError(f"File not found: {path}")
     if path.is_dir() and not path.is_symlink():
         raise IsADirectoryError(f"Refusing to trash a directory: {path}")
+
+    if os.name == "nt" and not os.environ.get("XDG_DATA_HOME"):
+        return _windows_recycle_bin(path)
 
     if os.name == "posix":
         gio = shutil.which("gio")

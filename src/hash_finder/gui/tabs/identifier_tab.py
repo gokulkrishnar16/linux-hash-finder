@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from PySide6.QtGui import QColor
@@ -107,7 +108,9 @@ class IdentifierTab(QWidget):
 
         wl_row = QHBoxLayout()
         wl_row.addWidget(QLabel("Wordlist:"))
-        self.wordlist_input = QLineEdit("/usr/share/wordlists/rockyou.txt")
+        default_wl = "/usr/share/wordlists/rockyou.txt" if os.name == "posix" else ""
+        self.wordlist_input = QLineEdit(default_wl)
+        self.wordlist_input.setPlaceholderText("Select a local wordlist file (.txt)...")
         self.wordlist_input.setFont(monospace_font(10))
         wl_row.addWidget(self.wordlist_input, 1)
 

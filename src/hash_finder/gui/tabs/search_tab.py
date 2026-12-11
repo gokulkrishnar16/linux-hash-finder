@@ -53,6 +53,11 @@ def open_containing_folder(file_path: Path) -> None:
         if xdg_open:
             subprocess.Popen([xdg_open, str(folder)])
             return
+    elif os.name == "nt" and file_path.is_file():
+        explorer = shutil.which("explorer")
+        if explorer:
+            subprocess.Popen([explorer, "/select,", str(file_path)])
+            return
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
 
