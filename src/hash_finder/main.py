@@ -10,6 +10,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from . import __app_name__, __version__
+from .core.i18n import SUPPORTED_LANGUAGES
 from .gui.main_window import MainWindow
 from .gui.theme import APP_STYLESHEET
 
@@ -23,6 +24,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "path",
         nargs="?",
         help="Optional file or directory to load on startup",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=[code for code, _, _ in SUPPORTED_LANGUAGES],
+        default="en",
+        help="Initial UI language code (default: en)",
     )
     parser.add_argument(
         "--version",
@@ -59,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
 
     initial_path = Path(args.path).expanduser().resolve() if args.path else None
     window = MainWindow(initial_path=initial_path)
+    if args.lang != "en":
+        window.apply_language(args.lang)
     window.show()
     return app.exec()
 

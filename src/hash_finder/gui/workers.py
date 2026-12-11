@@ -8,7 +8,13 @@ from typing import Any, Callable
 
 from PySide6.QtCore import QObject, QThread, Signal
 
-from ..core.hasher import CancelledError, SUPPORTED_ALGORITHMS, compute_file_hashes
+from ..core.hasher import (
+    CancelledError,
+    SUPPORTED_ALGORITHMS,
+    compute_file_hashes,
+    compute_file_hmacs,
+    verify_checksum_manifest,
+)
 from ..core.scanner import (
     DuplicateScanResult,
     FileHashHit,
@@ -17,6 +23,7 @@ from ..core.scanner import (
     SearchResult,
     find_duplicates,
     find_files_by_hash,
+    hash_folder_manifest,
 )
 from ..core.wordlist import WordlistResult, lookup_wordlist
 
@@ -41,25 +48,93 @@ class FileHashWorker(BaseWorker):
 
     progress = Signal(int, int, str)  # bytes_read, total_bytes, current_file
 
-    def __init__(self, paths: list[Path], algorithms: tuple[str, ...] = SUPPORTED_ALGORITHMS) -> None:
+    def __init__(
+        self,
+        paths: list[Path],
+        algorithms: tuple[str, ...] = SUPPORTED_ALGORITHMS,
+        hmac_key: str | None = None,
+    ) -> None:
         super().__init__()
         self.paths = paths
         self.algorithms = algorithms
+        self.hmac_key = hmac_key
 
     def run(self) -> None:
         try:
             results: list[tuple[Path, int, dict[str, str]]] = []
             for path in self.paths:
                 size = path.stat().st_size
-                digests = compute_file_hashes(
-                    path,
-                    algorithms=self.algorithms,
-                    cancel_event=self.cancel_event,
-                    progress_callback=lambda done, total, p=path: self.progress.emit(
-                        done, total, str(p)
-                    ),
-                )
+                cb = lambda done, total, p=path: self.progress.emit(done, total, str(p))
+                if self.hmac_key is not None:
+                    digests = compute_file_hmacs(
+                        path,
+                        key=self.hmac_key,
+                        algorithms=self.algorithms,
+                        cancel_event=self.cancel_event,
+                        progress_callback=cb,
+                    )
+                else:
+                    digests = compute_file_hashes(
+                        path,
+                        algorithms=self.algorithms,
+                        cancel_event=self.cancel_event,
+                        progress_callback=cb,
+                    )
                 results.append((path, size, digests))
+            self.finished.emit(results)
+        except CancelledError:
+            self.cancelled.emit()
+        except Exception as exc:
+            self.error.emit(str(exc))
+
+
+class FolderHashWorker(BaseWorker):
+    """Hashes all files in a folder to produce a checksum manifest."""
+
+    progress = Signal(object)  # SearchProgress
+
+    def __init__(self, root: Path, algorithm: str = "SHA-256", recursive: bool = True) -> None:
+        super().__init__()
+        self.root = root
+        self.algorithm = algorithm
+        self.recursive = recursive
+
+    def run(self) -> None:
+        try:
+            entries, errors = hash_folder_manifest(
+                root=self.root,
+                algorithm=self.algorithm,
+                recursive=self.recursive,
+                cancel_event=self.cancel_event,
+                progress_callback=lambda snap: self.progress.emit(snap),
+            )
+            self.finished.emit((self.algorithm, entries, errors))
+        except CancelledError:
+            self.cancelled.emit()
+        except Exception as exc:
+            self.error.emit(str(exc))
+
+
+class ManifestVerifyWorker(BaseWorker):
+    """Verifies a GNU/BSD checksum manifest against a base folder."""
+
+    progress = Signal(int, int)
+
+    def __init__(self, base_dir: Path, manifest_text: str, default_algorithm: str = "SHA-256") -> None:
+        super().__init__()
+        self.base_dir = base_dir
+        self.manifest_text = manifest_text
+        self.default_algorithm = default_algorithm
+
+    def run(self) -> None:
+        try:
+            results = verify_checksum_manifest(
+                base_dir=self.base_dir,
+                manifest_text=self.manifest_text,
+                default_algorithm=self.default_algorithm,
+                cancel_event=self.cancel_event,
+                progress_callback=lambda done, total: self.progress.emit(done, total),
+            )
             self.finished.emit(results)
         except CancelledError:
             self.cancelled.emit()

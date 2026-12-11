@@ -419,3 +419,48 @@ def find_duplicates(
         total_wasted_bytes=total_wasted,
         errors=errors,
     )
+
+
+def hash_folder_manifest(
+    root: str | Path,
+    algorithm: str = "SHA-256",
+    recursive: bool = True,
+    include_hidden: bool = False,
+    cancel_event: threading.Event | None = None,
+    progress_callback: Callable[[SearchProgress], None] | None = None,
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """Compute a sorted list of (relative_posix_path, digest) pairs for all files under root."""
+    root_path = Path(root).resolve()
+    if not root_path.is_dir():
+        raise NotADirectoryError(f"Directory does not exist: {root_path}")
+
+    opts = ScanOptions(recursive=recursive, include_hidden=include_hidden)
+    errors: list[str] = []
+    candidates = sorted(
+        _iter_files(root_path, opts, errors, cancel_event=cancel_event),
+        key=lambda item: item[0].relative_to(root_path).as_posix(),
+    )
+    total = len(candidates)
+    entries: list[tuple[str, str]] = []
+    bytes_processed = 0
+
+    for idx, (file_path, size) in enumerate(candidates, start=1):
+        if cancel_event is not None and cancel_event.is_set():
+            raise CancelledError("Folder hashing cancelled")
+        rel = file_path.relative_to(root_path).as_posix()
+        if progress_callback is not None:
+            progress_callback(SearchProgress("Hashing folder...", idx, total, bytes_processed, rel))
+        try:
+            digest = compute_file_hashes(
+                file_path,
+                algorithms=(algorithm,),
+                cancel_event=cancel_event,
+            )[algorithm]
+            bytes_processed += size
+            entries.append((rel, digest))
+        except CancelledError:
+            raise
+        except (OSError, PermissionError) as exc:
+            errors.append(f"{rel}: {exc}")
+
+    return entries, errors

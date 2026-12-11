@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import threading
 import zlib
 from pathlib import Path
@@ -11,16 +12,22 @@ import pytest
 
 from hash_finder.core.hasher import (
     CancelledError,
+    HMAC_ALGORITHMS,
     SUPPORTED_ALGORITHMS,
     compute_file_hashes,
+    compute_file_hmacs,
     compute_partial_hash,
     compute_text_hashes,
+    compute_text_hmacs,
     format_size,
     infer_algorithms_for_hash,
     normalize_hash,
     parse_checksum_file,
+    safe_manifest_target,
+    verify_checksum_manifest,
     verify_hash,
 )
+from hash_finder.core.scanner import hash_folder_manifest
 
 
 def test_compute_text_hashes_matches_stdlib() -> None:
@@ -108,3 +115,50 @@ def test_parse_checksum_file_gnu_and_bsd() -> None:
 def test_format_size() -> None:
     assert format_size(512) == "512 B"
     assert format_size(1024) == "1.00 KiB"
+
+
+def test_compute_text_and_file_hmacs(tmp_path: Path) -> None:
+    key = "super-secret-key"
+    payload = "webhook-payload"
+    text_hmacs = compute_text_hmacs(payload, key)
+    assert set(text_hmacs.keys()) == set(HMAC_ALGORITHMS)
+    expected_sha256 = hmac.new(key.encode("utf-8"), payload.encode("utf-8"), "sha256").hexdigest()
+    assert text_hmacs["SHA-256"] == expected_sha256
+
+    bin_file = tmp_path / "payload.bin"
+    bin_file.write_bytes(payload.encode("utf-8"))
+    file_hmacs = compute_file_hmacs(bin_file, key, algorithms=("MD5", "SHA-256", "CRC32"))
+    assert "CRC32" not in file_hmacs
+    assert file_hmacs["SHA-256"] == expected_sha256
+
+
+def test_verify_checksum_manifest_and_traversal_guard(tmp_path: Path) -> None:
+    sub = tmp_path / "nested"
+    sub.mkdir()
+    f1 = tmp_path / "good.txt"
+    f1.write_bytes(b"ok-data")
+    f2 = sub / "bad.txt"
+    f2.write_bytes(b"tampered")
+
+    entries, errors = hash_folder_manifest(tmp_path, algorithm="SHA-256")
+    assert not errors
+    assert len(entries) == 2
+
+    good_digest = dict(entries)["good.txt"]
+    manifest_text = (
+        f"{good_digest}  good.txt\n"
+        f"{'0' * 64}  nested/bad.txt\n"
+        f"{'a' * 64}  missing.txt\n"
+        f"{'b' * 64}  ../../etc/passwd\n"
+        f"{'c' * 64}  /etc/shadow\n"
+        f"{'d' * 64}  C:\\Windows\\win.ini\n"
+    )
+    results = verify_checksum_manifest(tmp_path, manifest_text, default_algorithm="SHA-256")
+    statuses = {r.filename: r.status for r in results}
+    assert statuses["good.txt"] == "MATCH"
+    assert statuses["nested/bad.txt"] == "MISMATCH"
+    assert statuses["missing.txt"] == "MISSING"
+    assert statuses["../../etc/passwd"] == "UNSAFE_PATH"
+    assert statuses["/etc/shadow"] == "UNSAFE_PATH"
+    assert statuses["C:\\Windows\\win.ini"] == "UNSAFE_PATH"
+    assert safe_manifest_target(tmp_path, "nested/bad.txt") == f2.resolve()

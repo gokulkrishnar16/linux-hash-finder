@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.hasher import format_size
+from ...core.i18n import tr
 from ...core.scanner import DuplicateGroup, DuplicateScanResult, ScanOptions, SearchProgress, parse_extensions
 from ...core.trash import move_to_trash
 from ..theme import monospace_font
@@ -41,28 +42,31 @@ class DuplicatesTab(QWidget):
         self._worker = None
         self._groups: list[DuplicateGroup] = []
         self._build_ui()
+        self.retranslate_ui()
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 16, 16, 16)
         root.setSpacing(12)
 
-        title = QLabel("Duplicate File Finder (3-Stage Hash Pipeline)")
-        title.setObjectName("SectionTitle")
-        root.addWidget(title)
+        self.title_label = QLabel()
+        self.title_label.setObjectName("SectionTitle")
+        root.addWidget(self.title_label)
 
         # Directory + Algorithm row
         dir_row = QHBoxLayout()
-        dir_row.addWidget(QLabel("Directory:"))
+        self.dir_label = QLabel()
+        dir_row.addWidget(self.dir_label)
         self.dir_input = QLineEdit(str(Path.home()))
         self.dir_input.setFont(monospace_font(10))
         dir_row.addWidget(self.dir_input, 1)
 
-        browse_btn = QPushButton("Browse...")
-        browse_btn.clicked.connect(self._browse_dir)
-        dir_row.addWidget(browse_btn)
+        self.browse_btn = QPushButton()
+        self.browse_btn.clicked.connect(self._browse_dir)
+        dir_row.addWidget(self.browse_btn)
 
-        dir_row.addWidget(QLabel("Verify With:"))
+        self.verify_with_label = QLabel()
+        dir_row.addWidget(self.verify_with_label)
         self.algo_combo = QComboBox()
         self.algo_combo.addItems(["BLAKE2b", "SHA-256", "SHA-512", "MD5", "SHA-1"])
         dir_row.addWidget(self.algo_combo)
@@ -70,30 +74,30 @@ class DuplicatesTab(QWidget):
 
         # Options row
         opts_row = QHBoxLayout()
-        self.recursive_cb = QCheckBox("Recursive")
+        self.recursive_cb = QCheckBox()
         self.recursive_cb.setChecked(True)
-        self.hidden_cb = QCheckBox("Include Hidden (.*)")
-        self.empty_cb = QCheckBox("Include 0-byte Files")
+        self.hidden_cb = QCheckBox()
+        self.empty_cb = QCheckBox()
 
         opts_row.addWidget(self.recursive_cb)
         opts_row.addWidget(self.hidden_cb)
         opts_row.addWidget(self.empty_cb)
         opts_row.addSpacing(12)
 
-        opts_row.addWidget(QLabel("Extensions:"))
+        self.ext_label = QLabel()
+        opts_row.addWidget(self.ext_label)
         self.ext_input = QLineEdit()
-        self.ext_input.setPlaceholderText("Optional: .jpg, .png, .pdf")
         self.ext_input.setMaximumWidth(220)
         opts_row.addWidget(self.ext_input)
 
         opts_row.addStretch()
 
-        self.scan_btn = QPushButton("Find Duplicates")
+        self.scan_btn = QPushButton()
         self.scan_btn.setObjectName("PrimaryButton")
         self.scan_btn.clicked.connect(self._start_scan)
         opts_row.addWidget(self.scan_btn)
 
-        self.cancel_btn = QPushButton("Cancel")
+        self.cancel_btn = QPushButton()
         self.cancel_btn.setObjectName("DangerButton")
         self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(self._cancel_scan)
@@ -105,14 +109,13 @@ class DuplicatesTab(QWidget):
         self.progress_bar.setVisible(False)
         root.addWidget(self.progress_bar)
 
-        self.summary_label = QLabel("Ready to scan for duplicate files.")
+        self.summary_label = QLabel()
         self.summary_label.setObjectName("MutedLabel")
         root.addWidget(self.summary_label)
 
         # Grouped tree
         self.tree = QTreeWidget()
         self.tree.setColumnCount(4)
-        self.tree.setHeaderLabels(["Group / File Path", "Size", "Modified", "Digest"])
         self.tree.setAlternatingRowColors(True)
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
@@ -123,29 +126,55 @@ class DuplicatesTab(QWidget):
 
         # Selection & Trash toolbar
         actions = QHBoxLayout()
-        select_extras_btn = QPushButton("Keep Oldest (Select Newer)")
-        select_extras_btn.clicked.connect(lambda: self._auto_select_duplicates("oldest"))
+        self.select_extras_btn = QPushButton()
+        self.select_extras_btn.clicked.connect(lambda: self._auto_select_duplicates("oldest"))
 
-        select_shortest_btn = QPushButton("Keep Shortest Path")
-        select_shortest_btn.clicked.connect(lambda: self._auto_select_duplicates("shortest"))
+        self.select_shortest_btn = QPushButton()
+        self.select_shortest_btn.clicked.connect(lambda: self._auto_select_duplicates("shortest"))
 
-        clear_sel_btn = QPushButton("Clear Checks")
-        clear_sel_btn.clicked.connect(self._clear_checks)
+        self.clear_sel_btn = QPushButton()
+        self.clear_sel_btn.clicked.connect(self._clear_checks)
 
-        open_btn = QPushButton("Open Folder")
-        open_btn.clicked.connect(self._open_current_folder)
+        self.open_btn = QPushButton()
+        self.open_btn.clicked.connect(self._open_current_folder)
 
-        self.trash_btn = QPushButton("Move Checked to Trash")
+        self.trash_btn = QPushButton()
         self.trash_btn.setObjectName("DangerButton")
         self.trash_btn.clicked.connect(self._trash_checked)
 
-        actions.addWidget(select_extras_btn)
-        actions.addWidget(select_shortest_btn)
-        actions.addWidget(clear_sel_btn)
+        actions.addWidget(self.select_extras_btn)
+        actions.addWidget(self.select_shortest_btn)
+        actions.addWidget(self.clear_sel_btn)
         actions.addStretch()
-        actions.addWidget(open_btn)
+        actions.addWidget(self.open_btn)
         actions.addWidget(self.trash_btn)
         root.addLayout(actions)
+
+    def retranslate_ui(self) -> None:
+        self.title_label.setText(tr("dup.title"))
+        self.dir_label.setText(tr("common.directory"))
+        self.browse_btn.setText(tr("common.browse"))
+        self.verify_with_label.setText(tr("dup.verify_with"))
+        self.recursive_cb.setText(tr("common.recursive"))
+        self.hidden_cb.setText(tr("common.include_hidden"))
+        self.empty_cb.setText(tr("dup.include_empty"))
+        self.ext_label.setText(tr("common.extensions"))
+        self.ext_input.setPlaceholderText(tr("dup.ext_placeholder"))
+        self.scan_btn.setText(tr("dup.start"))
+        self.cancel_btn.setText(tr("common.cancel"))
+        if not self._groups and self._worker is None:
+            self.summary_label.setText(tr("dup.ready"))
+        self.tree.setHeaderLabels([
+            tr("dup.col_path"),
+            tr("dup.col_size"),
+            tr("dup.col_modified"),
+            tr("dup.col_digest"),
+        ])
+        self.select_extras_btn.setText(tr("dup.keep_oldest"))
+        self.select_shortest_btn.setText(tr("dup.keep_shortest"))
+        self.clear_sel_btn.setText(tr("dup.clear_checks"))
+        self.open_btn.setText(tr("common.open_folder"))
+        self.trash_btn.setText(tr("dup.move_trash"))
 
     def set_directory(self, directory: Path) -> None:
         if directory.is_dir():

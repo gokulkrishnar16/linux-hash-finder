@@ -40,6 +40,26 @@ _HASHLIB_NAMES: dict[str, str] = {
     "BLAKE2s": "blake2s",
 }
 
+HMAC_ALGORITHMS: tuple[str, ...] = tuple(_HASHLIB_NAMES.keys())
+
+_BSD_ALGO_ALIASES: dict[str, str] = {
+    "MD5": "MD5",
+    "SHA1": "SHA-1",
+    "SHA-1": "SHA-1",
+    "SHA224": "SHA-224",
+    "SHA-224": "SHA-224",
+    "SHA256": "SHA-256",
+    "SHA-256": "SHA-256",
+    "SHA384": "SHA-384",
+    "SHA-384": "SHA-384",
+    "SHA512": "SHA-512",
+    "SHA-512": "SHA-512",
+    "SHA3-256": "SHA3-256",
+    "SHA3-512": "SHA3-512",
+    "BLAKE2B": "BLAKE2b",
+    "BLAKE2S": "BLAKE2s",
+}
+
 HEX_LENGTH_CANDIDATES: dict[int, tuple[str, ...]] = {
     8: ("CRC32",),
     32: ("MD5",),
@@ -91,6 +111,42 @@ def _make_hasher(algorithm: str):
     return hashlib.new(hashlib_name)
 
 
+def _make_hmac_hasher(algorithm: str, key_bytes: bytes):
+    hashlib_name = _HASHLIB_NAMES.get(algorithm)
+    if hashlib_name is None:
+        raise ValueError(f"Unsupported HMAC algorithm: {algorithm}")
+    return hmac.new(key_bytes, digestmod=hashlib_name)
+
+
+def _stream_file_hashers(
+    file_path: Path,
+    hashers: dict[str, object],
+    chunk_size: int = CHUNK_SIZE,
+    cancel_event: threading.Event | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+) -> dict[str, str]:
+    total_size = file_path.stat().st_size
+    bytes_read = 0
+
+    with file_path.open("rb") as handle:
+        while True:
+            if cancel_event is not None and cancel_event.is_set():
+                raise CancelledError("Hashing cancelled")
+            chunk = handle.read(chunk_size)
+            if not chunk:
+                break
+            for hasher in hashers.values():
+                hasher.update(chunk)  # type: ignore[attr-defined]
+            bytes_read += len(chunk)
+            if progress_callback is not None:
+                progress_callback(bytes_read, total_size)
+
+    if total_size == 0 and progress_callback is not None:
+        progress_callback(0, 0)
+
+    return {algo: hasher.hexdigest() for algo, hasher in hashers.items()}  # type: ignore[attr-defined]
+
+
 def normalize_hash(value: str) -> str:
     """Normalize a hex hash string by stripping whitespace and optional 0x prefix."""
     cleaned = value.strip().lower()
@@ -122,6 +178,25 @@ def compute_text_hashes(
     return results
 
 
+def compute_text_hmacs(
+    text: str,
+    key: str,
+    algorithms: Iterable[str] = HMAC_ALGORITHMS,
+    encoding: str = "utf-8",
+) -> dict[str, str]:
+    """Compute keyed HMAC digests for a text string."""
+    payload = text.encode(encoding)
+    key_bytes = key.encode(encoding)
+    results: dict[str, str] = {}
+    for algo in algorithms:
+        if algo == "CRC32":
+            continue
+        hasher = _make_hmac_hasher(algo, key_bytes)
+        hasher.update(payload)
+        results[algo] = hasher.hexdigest()
+    return results
+
+
 def compute_file_hashes(
     path: str | Path,
     algorithms: Iterable[str] = SUPPORTED_ALGORITHMS,
@@ -134,28 +209,39 @@ def compute_file_hashes(
     algos = tuple(algorithms)
     if not algos:
         return {}
-
     hashers = {algo: _make_hasher(algo) for algo in algos}
-    total_size = file_path.stat().st_size
-    bytes_read = 0
+    return _stream_file_hashers(
+        file_path,
+        hashers,
+        chunk_size=chunk_size,
+        cancel_event=cancel_event,
+        progress_callback=progress_callback,
+    )
 
-    with file_path.open("rb") as handle:
-        while True:
-            if cancel_event is not None and cancel_event.is_set():
-                raise CancelledError("Hashing cancelled")
-            chunk = handle.read(chunk_size)
-            if not chunk:
-                break
-            for hasher in hashers.values():
-                hasher.update(chunk)
-            bytes_read += len(chunk)
-            if progress_callback is not None:
-                progress_callback(bytes_read, total_size)
 
-    if total_size == 0 and progress_callback is not None:
-        progress_callback(0, 0)
-
-    return {algo: hasher.hexdigest() for algo, hasher in hashers.items()}
+def compute_file_hmacs(
+    path: str | Path,
+    key: str,
+    algorithms: Iterable[str] = HMAC_ALGORITHMS,
+    chunk_size: int = CHUNK_SIZE,
+    cancel_event: threading.Event | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+    encoding: str = "utf-8",
+) -> dict[str, str]:
+    """Stream a file once and compute keyed HMAC digests."""
+    file_path = Path(path)
+    algos = tuple(a for a in algorithms if a != "CRC32")
+    if not algos:
+        return {}
+    key_bytes = key.encode(encoding)
+    hashers = {algo: _make_hmac_hasher(algo, key_bytes) for algo in algos}
+    return _stream_file_hashers(
+        file_path,
+        hashers,
+        chunk_size=chunk_size,
+        cancel_event=cancel_event,
+        progress_callback=progress_callback,
+    )
 
 
 def compute_partial_hash(
@@ -217,6 +303,119 @@ def parse_checksum_file(content: str) -> list[ChecksumEntry]:
                 )
             )
     return entries
+
+
+@dataclass(frozen=True, slots=True)
+class ManifestVerificationEntry:
+    """Verification outcome for a single checksum manifest entry."""
+
+    filename: str
+    algorithm: str
+    expected_digest: str
+    actual_digest: str | None
+    status: str  # "MATCH", "MISMATCH", "MISSING", "UNSAFE_PATH", "ERROR"
+    detail: str = ""
+
+
+def safe_manifest_target(base_dir: str | Path, entry_filename: str) -> Path | None:
+    """Resolve a manifest filename strictly inside base_dir, rejecting path traversal."""
+    cleaned = entry_filename.strip().replace("\\", "/")
+    if not cleaned:
+        return None
+    # Reject POSIX absolute paths and Windows drive/UNC prefixes regardless of host OS
+    if cleaned.startswith("/") or (len(cleaned) >= 2 and cleaned[1] == ":"):
+        return None
+    base_resolved = Path(base_dir).resolve()
+    candidate = (base_resolved / cleaned).resolve()
+    if not candidate.is_relative_to(base_resolved):
+        return None
+    return candidate
+
+
+def verify_checksum_manifest(
+    base_dir: str | Path,
+    manifest_text: str,
+    default_algorithm: str = "SHA-256",
+    cancel_event: threading.Event | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+) -> list[ManifestVerificationEntry]:
+    """Verify every file listed in a GNU/BSD checksum manifest against base_dir."""
+    entries = parse_checksum_file(manifest_text)
+    total = len(entries)
+    results: list[ManifestVerificationEntry] = []
+
+    for idx, entry in enumerate(entries, start=1):
+        if cancel_event is not None and cancel_event.is_set():
+            raise CancelledError("Manifest verification cancelled")
+
+        algo = _BSD_ALGO_ALIASES.get(entry.algorithm or "", "")
+        if not algo:
+            candidates = infer_algorithms_for_hash(entry.digest)
+            if default_algorithm in candidates:
+                algo = default_algorithm
+            elif candidates:
+                algo = candidates[0]
+            else:
+                algo = default_algorithm
+
+        target = safe_manifest_target(base_dir, entry.filename)
+        if target is None:
+            results.append(
+                ManifestVerificationEntry(
+                    filename=entry.filename,
+                    algorithm=algo,
+                    expected_digest=entry.digest,
+                    actual_digest=None,
+                    status="UNSAFE_PATH",
+                    detail="Rejected path outside target folder",
+                )
+            )
+        elif not target.is_file():
+            results.append(
+                ManifestVerificationEntry(
+                    filename=entry.filename,
+                    algorithm=algo,
+                    expected_digest=entry.digest,
+                    actual_digest=None,
+                    status="MISSING",
+                    detail="File not found",
+                )
+            )
+        else:
+            try:
+                actual = compute_file_hashes(
+                    target,
+                    algorithms=(algo,),
+                    cancel_event=cancel_event,
+                )[algo]
+                matched = verify_hash(actual, entry.digest)
+                results.append(
+                    ManifestVerificationEntry(
+                        filename=entry.filename,
+                        algorithm=algo,
+                        expected_digest=entry.digest,
+                        actual_digest=actual,
+                        status="MATCH" if matched else "MISMATCH",
+                    )
+                )
+            except CancelledError:
+                raise
+            except (OSError, ValueError) as exc:
+                results.append(
+                    ManifestVerificationEntry(
+                        filename=entry.filename,
+                        algorithm=algo,
+                        expected_digest=entry.digest,
+                        actual_digest=None,
+                        status="ERROR",
+                        detail=str(exc),
+                    )
+                )
+
+        if progress_callback is not None:
+            progress_callback(idx, total)
+
+    return results
 
 
 def format_size(num_bytes: int) -> str:

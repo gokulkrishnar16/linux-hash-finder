@@ -7,6 +7,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from hash_finder.gui.main_window import MainWindow
@@ -45,5 +46,22 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     window.identifier_tab.hash_input.setText(sha256_digest)
     app.processEvents()
     assert window.identifier_tab.table.rowCount() >= 1
+
+    # Test HMAC mode + Batch/Manifest tab mode
+    window.switch_tab(0)
+    window.calculator_tab.hmac_cb.setChecked(True)
+    window.calculator_tab.hmac_key_input.setText("secret")
+    app.processEvents()
+    assert window.calculator_tab.table.item(0, 0).text() == "HMAC-MD5"
+    window.calculator_tab.mode_combo.setCurrentIndex(2)
+    assert window.calculator_tab.output_stack.currentIndex() == 1
+
+    # Test live i18n switching including RTL Arabic and back to English
+    window.apply_language("es")
+    assert window.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    window.apply_language("ar")
+    assert window.layoutDirection() == Qt.LayoutDirection.RightToLeft
+    window.apply_language("en")
+    assert window.layoutDirection() == Qt.LayoutDirection.LeftToRight
 
     window.close()

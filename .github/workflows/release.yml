@@ -37,6 +37,7 @@ jobs:
             --paths src \
             --add-data "packaging/hash-finder.svg:packaging" \
             --add-data "packaging/hash-finder.png:packaging" \
+            --add-data "src/hash_finder/locales:hash_finder/locales" \
             packaging/pyinstaller_entry.py
 
       - name: Package Linux archive
@@ -76,6 +77,7 @@ jobs:
             --paths src `
             --add-data "packaging/hash-finder.svg;packaging" `
             --add-data "packaging/hash-finder.png;packaging" `
+            --add-data "src/hash_finder/locales;hash_finder/locales" `
             packaging/pyinstaller_entry.py
 
       - name: Upload Windows release artifact

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...core.i18n import tr
 from ...core.identifier import identify_hash
 from ...core.wordlist import WORDLIST_ALGORITHMS, WordlistResult
 from ..theme import monospace_font
@@ -45,51 +46,47 @@ class IdentifierTab(QWidget):
         self._thread = None
         self._worker = None
         self._build_ui()
+        self.retranslate_ui()
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 16, 16, 16)
         root.setSpacing(12)
 
-        title = QLabel("Hash Type Identifier & Wordlist Lookup")
-        title.setObjectName("SectionTitle")
-        root.addWidget(title)
+        self.title_label = QLabel()
+        self.title_label.setObjectName("SectionTitle")
+        root.addWidget(self.title_label)
 
         # Hash input + sample chips
         input_row = QHBoxLayout()
-        input_row.addWidget(QLabel("Hash String:"))
+        self.hash_label = QLabel()
+        input_row.addWidget(self.hash_label)
         self.hash_input = QLineEdit()
         self.hash_input.setFont(monospace_font(10))
-        self.hash_input.setPlaceholderText(
-            "Paste any hash ($6$..., $y$..., $2b$..., $argon2id$..., MD5, SHA-256, NTLM, etc.)"
-        )
         self.hash_input.textChanged.connect(self._identify_live)
         input_row.addWidget(self.hash_input, 1)
 
-        clear_btn = QPushButton("Clear")
-        clear_btn.clicked.connect(self.hash_input.clear)
-        input_row.addWidget(clear_btn)
+        self.clear_btn = QPushButton()
+        self.clear_btn.clicked.connect(self.hash_input.clear)
+        input_row.addWidget(self.clear_btn)
         root.addLayout(input_row)
 
         samples_row = QHBoxLayout()
-        samples_label = QLabel("Samples:")
-        samples_label.setObjectName("MutedLabel")
-        samples_row.addWidget(samples_label)
+        self.samples_label = QLabel()
+        self.samples_label.setObjectName("MutedLabel")
+        samples_row.addWidget(self.samples_label)
         for label, sample in _SAMPLE_HASHES.items():
             btn = QPushButton(label)
             btn.clicked.connect(lambda _c=False, s=sample: self.hash_input.setText(s))
             samples_row.addWidget(btn)
         samples_row.addStretch()
-        self.length_label = QLabel("Length: 0 chars")
+        self.length_label = QLabel()
         self.length_label.setObjectName("MutedLabel")
         samples_row.addWidget(self.length_label)
         root.addLayout(samples_row)
 
         # Identification table
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(
-            ["Candidate Algorithm", "Confidence", "Hashcat Mode", "John Format", "Description"]
-        )
         self.table.setAlternatingRowColors(True)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -102,33 +99,35 @@ class IdentifierTab(QWidget):
         root.addWidget(self.table, 1)
 
         # Local wordlist lookup group
-        wl_group = QGroupBox("Local Wordlist Lookup (Authorized Audit / Recovery)")
-        wl_layout = QVBoxLayout(wl_group)
+        self.wl_group = QGroupBox()
+        wl_layout = QVBoxLayout(self.wl_group)
         wl_layout.setSpacing(8)
 
         wl_row = QHBoxLayout()
-        wl_row.addWidget(QLabel("Wordlist:"))
+        self.wl_label = QLabel()
+        wl_row.addWidget(self.wl_label)
         default_wl = "/usr/share/wordlists/rockyou.txt" if os.name == "posix" else ""
         self.wordlist_input = QLineEdit(default_wl)
-        self.wordlist_input.setPlaceholderText("Select a local wordlist file (.txt)...")
         self.wordlist_input.setFont(monospace_font(10))
         wl_row.addWidget(self.wordlist_input, 1)
 
-        browse_wl_btn = QPushButton("Browse...")
-        browse_wl_btn.clicked.connect(self._browse_wordlist)
-        wl_row.addWidget(browse_wl_btn)
+        self.browse_wl_btn = QPushButton()
+        self.browse_wl_btn.clicked.connect(self._browse_wordlist)
+        wl_row.addWidget(self.browse_wl_btn)
 
-        wl_row.addWidget(QLabel("Algorithm:"))
+        self.wl_algo_label = QLabel()
+        wl_row.addWidget(self.wl_algo_label)
         self.wl_algo_combo = QComboBox()
-        self.wl_algo_combo.addItems(WORDLIST_ALGORITHMS)
+        for algo in WORDLIST_ALGORITHMS:
+            self.wl_algo_combo.addItem(algo, algo)
         wl_row.addWidget(self.wl_algo_combo)
 
-        self.lookup_btn = QPushButton("Run Lookup")
+        self.lookup_btn = QPushButton()
         self.lookup_btn.setObjectName("PrimaryButton")
         self.lookup_btn.clicked.connect(self._start_lookup)
         wl_row.addWidget(self.lookup_btn)
 
-        self.cancel_btn = QPushButton("Cancel")
+        self.cancel_btn = QPushButton()
         self.cancel_btn.setObjectName("DangerButton")
         self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(self._cancel_lookup)
@@ -136,12 +135,37 @@ class IdentifierTab(QWidget):
 
         wl_layout.addLayout(wl_row)
 
-        self.lookup_result_label = QLabel("Supports MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2, and NTLM.")
+        self.lookup_result_label = QLabel()
         self.lookup_result_label.setObjectName("MutedLabel")
         self.lookup_result_label.setWordWrap(True)
         wl_layout.addWidget(self.lookup_result_label)
 
-        root.addWidget(wl_group)
+        root.addWidget(self.wl_group)
+
+    def retranslate_ui(self) -> None:
+        self.title_label.setText(tr("id.title"))
+        self.hash_label.setText(tr("id.hash_label"))
+        self.hash_input.setPlaceholderText(tr("id.hash_placeholder"))
+        self.clear_btn.setText(tr("common.clear"))
+        self.samples_label.setText(tr("id.samples"))
+        self.length_label.setText(tr("id.length", n=len(self.hash_input.text().strip())))
+        self.table.setHorizontalHeaderLabels([
+            tr("id.col_algo"),
+            tr("id.col_conf"),
+            tr("id.col_hashcat"),
+            tr("id.col_john"),
+            tr("id.col_desc"),
+        ])
+        self.wl_group.setTitle(tr("id.wl_group"))
+        self.wl_label.setText(tr("id.wl_label"))
+        self.wordlist_input.setPlaceholderText(tr("id.wl_placeholder"))
+        self.browse_wl_btn.setText(tr("common.browse"))
+        self.wl_algo_label.setText(tr("common.algorithm"))
+        self.wl_algo_combo.setItemText(0, tr("common.auto"))
+        self.lookup_btn.setText(tr("id.wl_run"))
+        self.cancel_btn.setText(tr("common.cancel"))
+        if self._worker is None:
+            self.lookup_result_label.setText(tr("id.wl_hint"))
 
     def _set_status(self, msg: str) -> None:
         if self._status_callback is not None:
@@ -149,7 +173,7 @@ class IdentifierTab(QWidget):
 
     def _identify_live(self, text: str) -> None:
         stripped = text.strip()
-        self.length_label.setText(f"Length: {len(stripped)} chars")
+        self.length_label.setText(tr("id.length", n=len(stripped)))
         matches = identify_hash(stripped)
         self.table.setRowCount(len(matches))
 
@@ -199,7 +223,7 @@ class IdentifierTab(QWidget):
         worker = WordlistWorker(
             target_hash=target,
             wordlist_path=wl_path,
-            algorithm=self.wl_algo_combo.currentText(),
+            algorithm=self.wl_algo_combo.currentData() or "Auto",
         )
         worker.progress.connect(self._on_lookup_progress)
         self._thread, self._worker = start_worker(

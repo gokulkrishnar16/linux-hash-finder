@@ -1,12 +1,15 @@
-"""Main application window with sidebar navigation."""
+"""Main application window with sidebar navigation and live language switcher."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -18,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __app_name__, __version__
+from ..core.i18n import SUPPORTED_LANGUAGES, is_rtl, set_language, tr
 from .tabs.calculator_tab import CalculatorTab
 from .tabs.duplicates_tab import DuplicatesTab
 from .tabs.identifier_tab import IdentifierTab
@@ -42,17 +46,17 @@ class MainWindow(QMainWindow):
         # Sidebar
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(230)
+        sidebar.setFixedWidth(235)
         side_layout = QVBoxLayout(sidebar)
         side_layout.setContentsMargins(14, 18, 14, 14)
         side_layout.setSpacing(8)
 
-        title = QLabel("HASH FINDER")
-        title.setObjectName("AppTitle")
-        subtitle = QLabel("Integrity & Hash Audit Suite")
-        subtitle.setObjectName("AppSubtitle")
-        side_layout.addWidget(title)
-        side_layout.addWidget(subtitle)
+        self.title_label = QLabel()
+        self.title_label.setObjectName("AppTitle")
+        self.subtitle_label = QLabel()
+        self.subtitle_label.setObjectName("AppSubtitle")
+        side_layout.addWidget(self.title_label)
+        side_layout.addWidget(self.subtitle_label)
         side_layout.addSpacing(14)
 
         self.stack = QStackedWidget()
@@ -62,19 +66,19 @@ class MainWindow(QMainWindow):
         self.identifier_tab = IdentifierTab(self._set_status)
 
         self._tabs = [
-            ("Hash Calculator", self.calculator_tab),
-            ("Find by Hash", self.search_tab),
-            ("Duplicate Finder", self.duplicates_tab),
-            ("Hash Identifier", self.identifier_tab),
+            ("nav.calculator", self.calculator_tab),
+            ("nav.search", self.search_tab),
+            ("nav.duplicates", self.duplicates_tab),
+            ("nav.identifier", self.identifier_tab),
         ]
 
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
         self._nav_buttons: list[QPushButton] = []
 
-        for idx, (label, widget) in enumerate(self._tabs):
+        for idx, (_key, widget) in enumerate(self._tabs):
             self.stack.addWidget(widget)
-            btn = QPushButton(label)
+            btn = QPushButton()
             btn.setCheckable(True)
             btn.setProperty("class", "NavButton")
             btn.clicked.connect(lambda _checked=False, i=idx: self.switch_tab(i))
@@ -84,18 +88,63 @@ class MainWindow(QMainWindow):
 
         side_layout.addStretch()
 
-        version_lbl = QLabel(f"v{__version__} • PySide6")
-        version_lbl.setObjectName("AppSubtitle")
-        side_layout.addWidget(version_lbl)
+        self.lang_label = QLabel()
+        self.lang_label.setObjectName("AppSubtitle")
+        side_layout.addWidget(self.lang_label)
+
+        self.lang_combo = QComboBox()
+        for code, native_name, _rtl in SUPPORTED_LANGUAGES:
+            self.lang_combo.addItem(native_name, code)
+        self.lang_combo.currentIndexChanged.connect(self._on_language_changed)
+        side_layout.addWidget(self.lang_combo)
+
+        side_layout.addSpacing(6)
+        self.version_lbl = QLabel(f"v{__version__} • PySide6")
+        self.version_lbl.setObjectName("AppSubtitle")
+        side_layout.addWidget(self.version_lbl)
 
         outer.addWidget(sidebar)
         outer.addWidget(self.stack, 1)
 
-        self.statusBar().showMessage("Ready")
+        self.retranslate_ui()
         self.switch_tab(0)
 
         if initial_path is not None:
             self._apply_initial_path(initial_path)
+
+    def _on_language_changed(self, _index: int) -> None:
+        code = self.lang_combo.currentData() or "en"
+        self.apply_language(str(code))
+
+    def apply_language(self, code: str) -> None:
+        """Switch the active UI language and RTL/LTR layout direction live."""
+        chosen = set_language(code)
+        combo_idx = self.lang_combo.findData(chosen)
+        if combo_idx >= 0 and self.lang_combo.currentIndex() != combo_idx:
+            self.lang_combo.blockSignals(True)
+            self.lang_combo.setCurrentIndex(combo_idx)
+            self.lang_combo.blockSignals(False)
+
+        app = QApplication.instance()
+        if app is not None:
+            direction = (
+                Qt.LayoutDirection.RightToLeft if is_rtl(chosen) else Qt.LayoutDirection.LeftToRight
+            )
+            app.setLayoutDirection(direction)
+            self.setLayoutDirection(direction)
+
+        self.retranslate_ui()
+
+    def retranslate_ui(self) -> None:
+        self.title_label.setText(tr("app.title"))
+        self.subtitle_label.setText(tr("app.subtitle"))
+        self.lang_label.setText(tr("app.language"))
+        for idx, (key, tab) in enumerate(self._tabs):
+            self._nav_buttons[idx].setText(tr(key))
+            retranslate_fn = getattr(tab, "retranslate_ui", None)
+            if callable(retranslate_fn):
+                retranslate_fn()
+        self.statusBar().showMessage(tr("app.ready"))
 
     def switch_tab(self, index: int) -> None:
         self.stack.setCurrentIndex(index)

@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.hasher import SUPPORTED_ALGORITHMS, format_size
+from ...core.i18n import tr
 from ...core.scanner import FileHashHit, ScanOptions, SearchProgress, SearchResult, parse_extensions
 from ..theme import monospace_font
 from ..workers import HashSearchWorker, start_worker
@@ -71,65 +72,67 @@ class SearchTab(QWidget):
         self._worker = None
         self._hits: list[FileHashHit] = []
         self._build_ui()
+        self.retranslate_ui()
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 16, 16, 16)
         root.setSpacing(12)
 
-        title = QLabel("Find Files by Target Hash")
-        title.setObjectName("SectionTitle")
-        root.addWidget(title)
+        self.title_label = QLabel()
+        self.title_label.setObjectName("SectionTitle")
+        root.addWidget(self.title_label)
 
         # Directory + Algorithm row
         dir_row = QHBoxLayout()
-        dir_row.addWidget(QLabel("Directory:"))
+        self.dir_label = QLabel()
+        dir_row.addWidget(self.dir_label)
         self.dir_input = QLineEdit(str(Path.home()))
         self.dir_input.setFont(monospace_font(10))
         dir_row.addWidget(self.dir_input, 1)
 
-        browse_btn = QPushButton("Browse...")
-        browse_btn.clicked.connect(self._browse_dir)
-        dir_row.addWidget(browse_btn)
+        self.browse_btn = QPushButton()
+        self.browse_btn.clicked.connect(self._browse_dir)
+        dir_row.addWidget(self.browse_btn)
 
-        dir_row.addWidget(QLabel("Algorithm:"))
+        self.algo_label = QLabel()
+        dir_row.addWidget(self.algo_label)
         self.algo_combo = QComboBox()
-        self.algo_combo.addItem("Auto")
-        self.algo_combo.addItems(SUPPORTED_ALGORITHMS)
+        self.algo_combo.addItem("", "Auto")
+        for algo in SUPPORTED_ALGORITHMS:
+            self.algo_combo.addItem(algo, algo)
         dir_row.addWidget(self.algo_combo)
         root.addLayout(dir_row)
 
         # Target hash input
-        target_group = QGroupBox("Target Hash(es) — one per line")
-        target_layout = QVBoxLayout(target_group)
+        self.target_group = QGroupBox()
+        target_layout = QVBoxLayout(self.target_group)
         self.targets_edit = QPlainTextEdit()
         self.targets_edit.setFont(monospace_font(10))
         self.targets_edit.setMaximumHeight(88)
-        self.targets_edit.setPlaceholderText(
-            "Paste one or more hex hashes (MD5, SHA-1, SHA-256, SHA-512, BLAKE2b, CRC32)..."
-        )
         target_layout.addWidget(self.targets_edit)
-        root.addWidget(target_group)
+        root.addWidget(self.target_group)
 
         # Filter options row
         filters_row = QHBoxLayout()
-        self.recursive_cb = QCheckBox("Recursive")
+        self.recursive_cb = QCheckBox()
         self.recursive_cb.setChecked(True)
-        self.hidden_cb = QCheckBox("Include Hidden (.*)")
-        self.symlinks_cb = QCheckBox("Follow Symlinks")
+        self.hidden_cb = QCheckBox()
+        self.symlinks_cb = QCheckBox()
 
         filters_row.addWidget(self.recursive_cb)
         filters_row.addWidget(self.hidden_cb)
         filters_row.addWidget(self.symlinks_cb)
         filters_row.addSpacing(12)
 
-        filters_row.addWidget(QLabel("Extensions:"))
+        self.ext_label = QLabel()
+        filters_row.addWidget(self.ext_label)
         self.ext_input = QLineEdit()
-        self.ext_input.setPlaceholderText("e.g. .iso, .deb, .tar.gz")
         self.ext_input.setMaximumWidth(200)
         filters_row.addWidget(self.ext_input)
 
-        filters_row.addWidget(QLabel("Min KB:"))
+        self.min_kb_label = QLabel()
+        filters_row.addWidget(self.min_kb_label)
         self.min_kb_spin = QSpinBox()
         self.min_kb_spin.setRange(0, 10_000_000)
         self.min_kb_spin.setValue(0)
@@ -137,12 +140,12 @@ class SearchTab(QWidget):
 
         filters_row.addStretch()
 
-        self.scan_btn = QPushButton("Start Search")
+        self.scan_btn = QPushButton()
         self.scan_btn.setObjectName("PrimaryButton")
         self.scan_btn.clicked.connect(self._start_search)
         filters_row.addWidget(self.scan_btn)
 
-        self.cancel_btn = QPushButton("Cancel")
+        self.cancel_btn = QPushButton()
         self.cancel_btn.setObjectName("DangerButton")
         self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(self._cancel_search)
@@ -155,13 +158,12 @@ class SearchTab(QWidget):
         self.progress_bar.setVisible(False)
         root.addWidget(self.progress_bar)
 
-        self.progress_label = QLabel("Ready to scan.")
+        self.progress_label = QLabel()
         self.progress_label.setObjectName("MutedLabel")
         root.addWidget(self.progress_label)
 
         # Results table
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["File Name", "Algorithm", "Size", "Matched Digest", "Full Path"])
         self.table.setAlternatingRowColors(True)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -177,21 +179,51 @@ class SearchTab(QWidget):
 
         # Action toolbar
         actions = QHBoxLayout()
-        open_btn = QPushButton("Open Folder")
-        open_btn.clicked.connect(self._open_selected_folder)
-        copy_path_btn = QPushButton("Copy Path")
-        copy_path_btn.clicked.connect(self._copy_selected_path)
-        export_csv_btn = QPushButton("Export CSV")
-        export_csv_btn.clicked.connect(lambda: self._export_results("csv"))
-        export_json_btn = QPushButton("Export JSON")
-        export_json_btn.clicked.connect(lambda: self._export_results("json"))
+        self.open_btn = QPushButton()
+        self.open_btn.clicked.connect(self._open_selected_folder)
+        self.copy_path_btn = QPushButton()
+        self.copy_path_btn.clicked.connect(self._copy_selected_path)
+        self.export_csv_btn = QPushButton()
+        self.export_csv_btn.clicked.connect(lambda: self._export_results("csv"))
+        self.export_json_btn = QPushButton()
+        self.export_json_btn.clicked.connect(lambda: self._export_results("json"))
 
-        actions.addWidget(open_btn)
-        actions.addWidget(copy_path_btn)
+        actions.addWidget(self.open_btn)
+        actions.addWidget(self.copy_path_btn)
         actions.addStretch()
-        actions.addWidget(export_csv_btn)
-        actions.addWidget(export_json_btn)
+        actions.addWidget(self.export_csv_btn)
+        actions.addWidget(self.export_json_btn)
         root.addLayout(actions)
+
+    def retranslate_ui(self) -> None:
+        self.title_label.setText(tr("search.title"))
+        self.dir_label.setText(tr("common.directory"))
+        self.browse_btn.setText(tr("common.browse"))
+        self.algo_label.setText(tr("common.algorithm"))
+        self.algo_combo.setItemText(0, tr("common.auto"))
+        self.target_group.setTitle(tr("search.targets_group"))
+        self.targets_edit.setPlaceholderText(tr("search.targets_placeholder"))
+        self.recursive_cb.setText(tr("common.recursive"))
+        self.hidden_cb.setText(tr("common.include_hidden"))
+        self.symlinks_cb.setText(tr("common.follow_symlinks"))
+        self.ext_label.setText(tr("common.extensions"))
+        self.ext_input.setPlaceholderText(tr("search.ext_placeholder"))
+        self.min_kb_label.setText(tr("search.min_kb"))
+        self.scan_btn.setText(tr("search.start"))
+        self.cancel_btn.setText(tr("common.cancel"))
+        if not self._hits and self._worker is None:
+            self.progress_label.setText(tr("search.ready"))
+        self.table.setHorizontalHeaderLabels([
+            tr("search.col_name"),
+            tr("search.col_algo"),
+            tr("search.col_size"),
+            tr("search.col_digest"),
+            tr("search.col_path"),
+        ])
+        self.open_btn.setText(tr("common.open_folder"))
+        self.copy_path_btn.setText(tr("common.copy_path"))
+        self.export_csv_btn.setText(tr("search.export_csv"))
+        self.export_json_btn.setText(tr("search.export_json"))
 
     def set_directory(self, directory: Path) -> None:
         if directory.is_dir():
@@ -237,7 +269,7 @@ class SearchTab(QWidget):
         worker = HashSearchWorker(
             root=root_dir,
             target_hashes=targets,
-            algorithm=self.algo_combo.currentText(),
+            algorithm=self.algo_combo.currentData() or "Auto",
             options=options,
         )
         worker.progress.connect(self._on_progress)

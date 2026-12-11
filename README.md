@@ -56,14 +56,15 @@
 
 | Tool | What It Does | Highlights |
 | :--- | :--- | :--- |
-| **Hash Calculator** | Compute & verify checksums for files or live text | Drag-and-drop files, 256 KiB streaming, `MATCH` / `MISMATCH` badge, `.sha256` / `SHA256SUMS` import |
+| **Hash Calculator** | Compute & verify checksums, HMACs, and folder manifests | Drag-and-drop files/folders, 256 KiB streaming, `HMAC-SHA256`/etc., batch `SHA256SUMS` verify, `MATCH`/`MISMATCH` |
 | **Find by Hash** | Search directory trees for one or multiple target hashes | Auto-detects algorithm by length, extension/size/hidden filters, skips `/proc` `/sys` `/dev` `/run`, CSV/JSON export |
 | **Duplicate Finder** | Find identical files fast with a 3-stage pipeline | Size -> Partial BLAKE2b -> Full hash, "Keep Oldest" / "Keep Shortest Path", safe OS Trash / Recycle Bin |
 | **Hash Identifier** | Identify unknown hashes & run local wordlist checks | 20+ formats (`bcrypt`, `Argon2`, `yescrypt`, `$6$`, `$5$`, `$1$`, `NTLM`, `SHA-256`, `BLAKE2b`), Hashcat & John hints |
 
-### Supported Algorithms
+### Supported Algorithms & Languages
 
-`MD5` · `SHA-1` · `SHA-224` · `SHA-256` · `SHA-384` · `SHA-512` · `SHA3-256` · `SHA3-512` · `BLAKE2b` · `BLAKE2s` · `CRC32` · `NTLM` *(wordlist mode)*
+- **Algorithms:** `MD5` · `SHA-1` · `SHA-224` · `SHA-256` · `SHA-384` · `SHA-512` · `SHA3-256` · `SHA3-512` · `BLAKE2b` · `BLAKE2s` · `CRC32` · `HMAC-*` · `NTLM` *(wordlist mode)*
+- **Languages (Live Sidebar Switcher):** English (`en`), Español (`es`), Français (`fr`), Deutsch (`de`), हिन्दी (`hi`), தமிழ் (`ta`), 简体中文 (`zh`), العربية (`ar` with automatic RTL layout)
 
 ---
 
@@ -90,7 +91,7 @@ chmod +x install.sh
 ./install.sh
 ```
 
-`install.sh` verifies Python 3.10+, installs missing `python3-venv` / Qt `libxcb-cursor0` packages if needed, sets up `.venv/`, links `~/.local/bin/hash-finder`, and adds the **Linux Hash Finder** desktop entry.
+`install.sh` verifies Python 3.10+, installs missing `python3-venv` / Qt `libxcb-cursor0` packages if needed, sets up `.venv/`, links `~/.local/bin/hash-finder`, adds the **Linux Hash Finder** desktop entry, and installs right-click context-menu actions for Nautilus, Nemo, and KDE Dolphin.
 
 ---
 
@@ -102,7 +103,7 @@ cd linux-hash-finder
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Creates `.venv\` (using `uv` if installed, or `py`/`python`) and adds a **Hash Finder** Start Menu shortcut via `pythonw.exe` (no console popup). You can also double-click `run_windows.bat`.
+Creates `.venv\` (using `uv` if installed, or `py`/`python`), adds a **Hash Finder** Start Menu shortcut via `pythonw.exe` (no console popup), and registers **Check Hash / Scan Folder with Hash Finder** in the Windows Explorer right-click menu. You can also double-click `run_windows.bat`.
 
 ---
 
@@ -157,11 +158,13 @@ hash-finder
 ```bash
 # Linux
 hash-finder                         # Launch GUI
+hash-finder --lang es               # Launch in Spanish (en, es, fr, de, hi, ta, zh, ar)
 hash-finder ~/Downloads/ubuntu.iso  # Open directly in Hash Calculator
 hash-finder ~/Downloads             # Pre-fill directory in Search & Duplicates
 
 # Windows
 .\.venv\Scripts\pythonw.exe -m hash_finder.main
+.\.venv\Scripts\pythonw.exe -m hash_finder.main --lang hi
 .\.venv\Scripts\pythonw.exe -m hash_finder.main "C:\Users\you\Downloads"
 ```
 
@@ -216,12 +219,15 @@ $env:QT_QPA_PLATFORM = "offscreen"
 rm -f ~/.local/bin/hash-finder
 rm -f ~/.local/share/applications/hash-finder.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/hash-finder.svg
+rm -f ~/.local/share/nautilus/scripts/"Check Hash with Hash Finder"
+rm -f ~/.local/share/nemo/actions/hash-finder.nemo_action
+rm -f ~/.local/share/kio/servicemenus/hash-finder.desktop
 rm -rf ~/linux-hash-finder
 ```
 
 **Windows (PowerShell):**
 ```powershell
-Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Hash Finder.lnk" -ErrorAction SilentlyContinue
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 Remove-Item -Recurse -Force .\linux-hash-finder
 ```
 
