@@ -41,6 +41,16 @@ chmod +x install.sh
 ./install.sh
 ```
 
+`install.sh` automatically checks for Python 3.10+, installs missing `python3-venv` / `libxcb-cursor0` system packages on Debian/Ubuntu/Fedora/Arch if needed, builds `.venv`, and installs the desktop launcher to `~/.local/share/applications/hash-finder.desktop`.
+
+If you downloaded the files on Windows and see `\r` / `bad interpreter` errors on Linux, normalize line endings first:
+
+```bash
+sed -i 's/\r$//' install.sh
+chmod +x install.sh
+./install.sh
+```
+
 Or run manually in a virtual environment:
 
 ```bash

@@ -40,9 +40,18 @@ def main(argv: list[str] | None = None) -> int:
     app.setDesktopFileName("hash-finder")
     app.setStyleSheet(APP_STYLESHEET)
 
-    icon_path = Path(__file__).resolve().parents[2] / "packaging" / "hash-finder.svg"
-    if icon_path.is_file():
-        app.setWindowIcon(QIcon(str(icon_path)))
+    icon_candidates = (
+        Path(__file__).resolve().parents[2] / "packaging" / "hash-finder.svg",
+        Path.home() / ".local" / "share" / "icons" / "hicolor" / "scalable" / "apps" / "hash-finder.svg",
+    )
+    for icon_path in icon_candidates:
+        if icon_path.is_file():
+            app.setWindowIcon(QIcon(str(icon_path)))
+            break
+    else:
+        theme_icon = QIcon.fromTheme("hash-finder")
+        if not theme_icon.isNull():
+            app.setWindowIcon(theme_icon)
 
     initial_path = Path(args.path).expanduser().resolve() if args.path else None
     window = MainWindow(initial_path=initial_path)
