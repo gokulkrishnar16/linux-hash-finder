@@ -95,5 +95,13 @@
   "id.wl_label": "சொல்பட்டியல்:",
   "id.wl_placeholder": "உள்ளூர் சொல்பட்டியல் கோப்பைத் (.txt) தேர்ந்தெடுக்கவும்...",
   "id.wl_run": "தேடு",
-  "id.wl_hint": "MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 மற்றும் NTLM ஆதரிக்கப்படுகின்றன."
+  "id.wl_hint": "MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 மற்றும் NTLM ஆதரிக்கப்படுகின்றன.",
+  "update.auto_check": "தானியங்கி புதுப்பிப்பு",
+  "update.check_btn": "புதுப்பிப்பு சரிபார்",
+  "update.checking": "புதுப்பிப்புகளைத் தேடுகிறது...",
+  "update.available": "புதிய பதிப்பு உள்ளது: v{latest} (தற்போது: v{current})",
+  "update.download": "பதிவிறக்கு",
+  "update.dismiss": "மறை",
+  "update.up_to_date": "நீங்கள் சமீபத்திய பதிப்பில் (v{current}) உள்ளீர்கள்.",
+  "update.failed": "புதுப்பிப்பு சரிபார்ப்பு தோல்வி: {error}"
 }

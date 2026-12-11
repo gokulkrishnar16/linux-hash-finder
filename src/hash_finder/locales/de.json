@@ -95,5 +95,13 @@
   "id.wl_label": "Wortliste:",
   "id.wl_placeholder": "Lokale Wortlistendatei (.txt) wählen...",
   "id.wl_run": "Suche starten",
-  "id.wl_hint": "Unterstützt MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 und NTLM."
+  "id.wl_hint": "Unterstützt MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 und NTLM.",
+  "update.auto_check": "Auto-Updates prüfen",
+  "update.check_btn": "Updates prüfen",
+  "update.checking": "Suche nach Updates...",
+  "update.available": "Update verfügbar: v{latest} (aktuell: v{current})",
+  "update.download": "Herunterladen",
+  "update.dismiss": "Schließen",
+  "update.up_to_date": "Sie nutzen die neueste Version (v{current}).",
+  "update.failed": "Update-Prüfung fehlgeschlagen: {error}"
 }

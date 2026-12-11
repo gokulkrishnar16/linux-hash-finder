@@ -95,5 +95,13 @@
   "id.wl_label": "Diccionario:",
   "id.wl_placeholder": "Selecciona un archivo diccionario local (.txt)...",
   "id.wl_run": "Buscar",
-  "id.wl_hint": "Soporta MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 y NTLM."
+  "id.wl_hint": "Soporta MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 y NTLM.",
+  "update.auto_check": "Buscar actualizaciones",
+  "update.check_btn": "Comprobar",
+  "update.checking": "Buscando actualizaciones...",
+  "update.available": "Actualización disponible: v{latest} (actual: v{current})",
+  "update.download": "Descargar",
+  "update.dismiss": "Ocultar",
+  "update.up_to_date": "Tienes la última versión (v{current}).",
+  "update.failed": "Error al buscar actualizaciones: {error}"
 }

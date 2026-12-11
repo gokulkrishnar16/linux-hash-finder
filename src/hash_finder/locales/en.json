@@ -95,5 +95,13 @@
   "id.wl_label": "Wordlist:",
   "id.wl_placeholder": "Select a local wordlist file (.txt)...",
   "id.wl_run": "Run Lookup",
-  "id.wl_hint": "Supports MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2, and NTLM."
+  "id.wl_hint": "Supports MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2, and NTLM.",
+  "update.auto_check": "Auto-check updates",
+  "update.check_btn": "Check Updates",
+  "update.checking": "Checking for updates...",
+  "update.available": "Update available: v{latest} (current: v{current})",
+  "update.download": "Download",
+  "update.dismiss": "Dismiss",
+  "update.up_to_date": "You are on the latest version (v{current}).",
+  "update.failed": "Update check failed: {error}"
 }

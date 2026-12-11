@@ -1,4 +1,4 @@
-"""Background QThread workers for non-blocking hashing and scanning."""
+"""Background QThread workers for non-blocking hashing, scanning, and update checks."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from ..core.scanner import (
     find_files_by_hash,
     hash_folder_manifest,
 )
+from ..core.updater import UpdateInfo, check_for_updates
 from ..core.wordlist import WordlistResult, lookup_wordlist
 
 
@@ -44,7 +45,7 @@ class BaseWorker(QObject):
 
 
 class FileHashWorker(BaseWorker):
-    """Computes hashes for one or more files in a background thread."""
+    """Computes hashes (or HMACs) for one or more files in a background thread."""
 
     progress = Signal(int, int, str)  # bytes_read, total_bytes, current_file
 
@@ -237,6 +238,21 @@ class WordlistWorker(BaseWorker):
             self.finished.emit(result)
         except CancelledError:
             self.cancelled.emit()
+        except Exception as exc:
+            self.error.emit(str(exc))
+
+
+class UpdateCheckWorker(BaseWorker):
+    """Checks GitHub Releases for a newer version in the background."""
+
+    def __init__(self, current_version: str) -> None:
+        super().__init__()
+        self.current_version = current_version
+
+    def run(self) -> None:
+        try:
+            info: UpdateInfo = check_for_updates(self.current_version)
+            self.finished.emit(info)
         except Exception as exc:
             self.error.emit(str(exc))
 

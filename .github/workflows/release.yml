@@ -74,11 +74,30 @@ jobs:
           pyinstaller --noconfirm --clean --onefile --windowed `
             --name hash-finder-windows-x64 `
             --icon packaging/hash-finder.ico `
+            --version-file packaging/win_version_info.txt `
             --paths src `
             --add-data "packaging/hash-finder.svg;packaging" `
             --add-data "packaging/hash-finder.png;packaging" `
             --add-data "src/hash_finder/locales;hash_finder/locales" `
             packaging/pyinstaller_entry.py
+
+      - name: Code sign Windows executable (when secrets are configured)
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASS: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (-not $env:PFX_B64 -or -not $env:PFX_PASS) {
+            Write-Host "Skipping Authenticode signing (WINDOWS_PFX_BASE64 / WINDOWS_PFX_PASSWORD not set)."
+            exit 0
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:PFX_B64))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" |
+            Where-Object { $_.FullName -match "x64" } | Select-Object -Last 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe not found on runner" }
+          & $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfxPath /p $env:PFX_PASS dist/hash-finder-windows-x64.exe
+          Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
 
       - name: Upload Windows release artifact
         uses: actions/upload-artifact@v4
@@ -92,6 +111,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
@@ -104,6 +125,13 @@ jobs:
           cp release-assets/linux-release/hash-finder-linux-x86_64.tar.gz final-assets/
           cp release-assets/windows-release/hash-finder-windows-x64.exe final-assets/
           (cd final-assets && sha256sum hash-finder-linux-x86_64.tar.gz hash-finder-windows-x64.exe > SHA256SUMS.txt)
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            final-assets/hash-finder-linux-x86_64.tar.gz
+            final-assets/hash-finder-windows-x64.exe
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

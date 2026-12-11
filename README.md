@@ -30,7 +30,7 @@
 **Linux Hash Finder** brings everyday file verification, target-hash directory search, 3-stage duplicate cleanup, and hash type identification into one dark-themed desktop interface built with **Python** and **PySide6**.
 
 > [!NOTE]
-> **100% Offline & Zero Telemetry:** Every hash computation, directory scan, and wordlist lookup runs locally on your machine. No file paths, digests, or analytics ever leave your system.
+> **Local Processing & Zero Telemetry:** Every hash computation, directory scan, and wordlist lookup runs 100% locally on your machine. When **Auto-check updates** is enabled in the sidebar, the app makes a single read-only GET request to GitHub's public `releases/latest` API (no telemetry or local data sent); uncheck it at any time for strictly offline mode.
 
 ---
 
@@ -72,11 +72,21 @@
 
 No Python setup required. Grab standalone executables from **[GitHub Releases](https://github.com/gokulkrishnar16/linux-hash-finder/releases)**:
 
-| Platform | Asset | Notes |
+| **Platform** | **Asset** | **Notes** |
 | :--- | :--- | :--- |
-| **Windows (x64)** | `hash-finder-windows-x64.exe` | Portable single-file executable |
+| **Windows (x64)** | `hash-finder-windows-x64.exe` | Single-file executable with Windows PE version metadata & SLSA build provenance |
 | **Linux (x86_64)** | `hash-finder-linux-x86_64.tar.gz` | Includes executable, `.desktop` file, and SVG icon |
 | **Verification** | `SHA256SUMS.txt` | Verify downloaded binaries before running |
+
+<details>
+<summary><strong>Windows SmartScreen, Smart App Control & Code Signing Guide</strong></summary>
+
+- **Verify Checksum & Provenance:** Always verify `hash-finder-windows-x64.exe` against `SHA256SUMS.txt` (`Get-FileHash .\hash-finder-windows-x64.exe -Algorithm SHA256`) or GitHub attestation (`gh attestation verify hash-finder-windows-x64.exe --owner gokulkrishnar16`).
+- **Windows SmartScreen ("Windows protected your PC"):** New open-source executables without a commercial/Microsoft Trusted Signing certificate trigger SmartScreen until reputation builds. If you verified the SHA-256 checksum, click **More info** -> **Run anyway**.
+- **Windows Smart App Control / WDAC:** Strict Smart App Control blocks unsigned `.exe` binaries. Install from source via `install.ps1` instead, which launches via signed `pythonw.exe -m hash_finder.main`.
+- **Automated CI Code Signing (Maintainers):** [release.yml](.github/workflows/release.yml) automatically signs `hash-finder-windows-x64.exe` with `signtool.exe` (SHA-256 + DigiCert timestamp) whenever `WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD` repository secrets are configured.
+
+</details>
 
 ---
 
@@ -183,7 +193,7 @@ Switch **Hash Calculator** to `Text Mode`, type `linux` (no trailing newline), a
 
 ## Privacy & Security
 
-- **Offline by Design:** Zero network requests, zero telemetry, and zero background history logs.
+- **Local Processing & Zero Telemetry:** File hashing, directory scans, and wordlist lookups never leave your machine. The optional **Auto-check updates** toggle only queries `api.github.com/repos/gokulkrishnar16/linux-hash-finder/releases/latest` (or can be disabled in the sidebar / via `HASH_FINDER_NO_UPDATE_CHECK=1`).
 - **Safe Trash Handling:** Duplicate cleanup always prompts for confirmation and moves files to the OS Trash (`gio trash` / `~/.local/share/Trash`) or Windows Recycle Bin without dereferencing symlinks.
 - **Hardened Exports & Traversal:** CSV exports neutralize formula injection prefixes (`=`, `+`, `-`, `@`), directory scans protect against symlink cycles, and digest verification uses constant-time comparison (`hmac.compare_digest`).
 - **Export Notice:** Saved `.txt`, `.csv`, and `.json` reports contain full local file paths; review them before sharing publicly.

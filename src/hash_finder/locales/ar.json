@@ -95,5 +95,13 @@
   "id.wl_label": "ملف القاموس:",
   "id.wl_placeholder": "اختر ملف قاموس محلي (.txt)...",
   "id.wl_run": "تشغيل البحث",
-  "id.wl_hint": "يدعم MD5 و SHA-1 و SHA-256 و SHA-512 و SHA3 و BLAKE2 و NTLM."
+  "id.wl_hint": "يدعم MD5 و SHA-1 و SHA-256 و SHA-512 و SHA3 و BLAKE2 و NTLM.",
+  "update.auto_check": "فحص التحديثات تلقائياً",
+  "update.check_btn": "فحص التحديثات",
+  "update.checking": "جارٍ التحقق من التحديثات...",
+  "update.available": "يتوفر تحديث: v{latest} (الحالي: v{current})",
+  "update.download": "تنزيل",
+  "update.dismiss": "إخفاء",
+  "update.up_to_date": "أنت تستخدم أحدث إصدار (v{current}).",
+  "update.failed": "فشل فحص التحديثات: {error}"
 }

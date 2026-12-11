@@ -95,5 +95,13 @@
   "id.wl_label": "वर्डलिस्ट:",
   "id.wl_placeholder": "स्थानीय वर्डलिस्ट फ़ाइल (.txt) चुनें...",
   "id.wl_run": "खोज चलाएँ",
-  "id.wl_hint": "MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 और NTLM समर्थित हैं।"
+  "id.wl_hint": "MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 और NTLM समर्थित हैं।",
+  "update.auto_check": "ऑटो अपडेट जाँच",
+  "update.check_btn": "अपडेट जाँचें",
+  "update.checking": "अपडेट की जाँच हो रही है...",
+  "update.available": "नया अपडेट उपलब्ध: v{latest} (वर्तमान: v{current})",
+  "update.download": "डाउनलोड",
+  "update.dismiss": "बंद करें",
+  "update.up_to_date": "आप नवीनतम संस्करण (v{current}) उपयोग कर रहे हैं।",
+  "update.failed": "अपडेट जाँच विफल: {error}"
 }

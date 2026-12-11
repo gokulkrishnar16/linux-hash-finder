@@ -10,6 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
+from hash_finder.core.updater import UpdateInfo
 from hash_finder.gui.main_window import MainWindow
 from hash_finder.gui.tabs.search_tab import _safe_csv_cell
 
@@ -63,5 +64,20 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     assert window.layoutDirection() == Qt.LayoutDirection.RightToLeft
     window.apply_language("en")
     assert window.layoutDirection() == Qt.LayoutDirection.LeftToRight
+
+    # Test update notification banner show/hide
+    assert window.update_banner.isVisible() is False
+    window.show_update_info(
+        UpdateInfo(
+            update_available=True,
+            current_version="1.2.0",
+            latest_version="1.3.0",
+            release_url="https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v1.3.0",
+        )
+    )
+    assert window.update_banner.isHidden() is False
+    assert "1.3.0" in window.update_banner_label.text()
+    window.update_dismiss_btn.click()
+    assert window.update_banner.isHidden() is True
 
     window.close()

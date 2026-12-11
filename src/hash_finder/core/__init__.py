@@ -26,6 +26,7 @@ from .scanner import (
     hash_folder_manifest,
 )
 from .trash import move_to_trash
+from .updater import UpdateInfo, check_for_updates, is_newer_version, parse_version
 from .wordlist import WordlistResult, lookup_wordlist
 
 __all__ = [
@@ -37,7 +38,9 @@ __all__ = [
     "HashMatch",
     "ManifestVerificationEntry",
     "SearchProgress",
+    "UpdateInfo",
     "WordlistResult",
+    "check_for_updates",
     "compute_file_hashes",
     "compute_file_hmacs",
     "compute_partial_hash",
@@ -47,10 +50,12 @@ __all__ = [
     "find_files_by_hash",
     "hash_folder_manifest",
     "identify_hash",
+    "is_newer_version",
     "lookup_wordlist",
     "move_to_trash",
     "normalize_hash",
     "parse_checksum_file",
+    "parse_version",
     "safe_manifest_target",
     "verify_checksum_manifest",
     "verify_hash",

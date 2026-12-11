@@ -95,5 +95,13 @@
   "id.wl_label": "Dictionnaire :",
   "id.wl_placeholder": "Sélectionnez un fichier dictionnaire local (.txt)...",
   "id.wl_run": "Lancer",
-  "id.wl_hint": "Prend en charge MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 et NTLM."
+  "id.wl_hint": "Prend en charge MD5, SHA-1, SHA-256, SHA-512, SHA3, BLAKE2 et NTLM.",
+  "update.auto_check": "Mises à jour auto",
+  "update.check_btn": "Vérifier MàJ",
+  "update.checking": "Recherche de mises à jour...",
+  "update.available": "Mise à jour disponible : v{latest} (actuelle : v{current})",
+  "update.download": "Télécharger",
+  "update.dismiss": "Fermer",
+  "update.up_to_date": "Vous utilisez la dernière version (v{current}).",
+  "update.failed": "Échec de vérification : {error}"
 }
