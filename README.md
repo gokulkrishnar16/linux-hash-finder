@@ -14,7 +14,7 @@
 [![Built With](https://img.shields.io/badge/Built%20with-AI%20Vibe%20Coding-A855F7.svg)](#ai-vibe-coding-disclosure)
 
 [Downloads](#pre-built-downloads) •
-[Screenshots](#screenshots) •
+[Demo & Screenshots](#demo--screenshots) •
 [Features](#features) •
 [Installation](#installation) •
 [Usage](#usage) •
@@ -34,7 +34,15 @@
 
 ---
 
-## Screenshots
+## Demo & Screenshots
+
+<div align="center">
+
+![Linux Hash Finder Demo](docs/screenshots/demo.gif)
+
+*[Download Full HD MP4 Walkthrough](docs/demo.mp4)*
+
+</div>
 
 | Hash Calculator & Verifier | Find Files by Target Hash |
 | :---: | :---: |
