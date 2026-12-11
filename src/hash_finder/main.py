@@ -1,0 +1,54 @@
+"""Application entry point for Linux Hash Finder."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication
+
+from . import __app_name__, __version__
+from .gui.main_window import MainWindow
+from .gui.theme import APP_STYLESHEET
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="hash-finder",
+        description="Linux GUI utility for file hashing, target-hash search, duplicate detection, and hash identification.",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        help="Optional file or directory to load on startup",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse_args(argv)
+    app = QApplication(sys.argv if argv is None else ["hash-finder", *argv])
+    app.setApplicationName(__app_name__)
+    app.setApplicationVersion(__version__)
+    app.setDesktopFileName("hash-finder")
+    app.setStyleSheet(APP_STYLESHEET)
+
+    icon_path = Path(__file__).resolve().parents[2] / "packaging" / "hash-finder.svg"
+    if icon_path.is_file():
+        app.setWindowIcon(QIcon(str(icon_path)))
+
+    initial_path = Path(args.path).expanduser().resolve() if args.path else None
+    window = MainWindow(initial_path=initial_path)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

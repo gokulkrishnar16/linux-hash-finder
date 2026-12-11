@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Hash Finder
+GenericName=Hash & Duplicate Utility
+Comment=Compute file hashes, find files by hash, detect duplicates, and identify hash algorithms
+Exec=hash-finder %F
+Icon=hash-finder
+Terminal=false
+Categories=Utility;Security;System;
+Keywords=hash;sha256;md5;checksum;duplicate;security;
+StartupNotify=true
+StartupWMClass=hash-finder
