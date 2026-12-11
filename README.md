@@ -1,6 +1,21 @@
 # Linux Hash Finder
 
+[![CI](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/ci.yml)
+[![Release](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/release.yml/badge.svg)](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-00FF9D.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38BDF8.svg)](https://www.python.org/downloads/)
+
 A modern dark-themed **PySide6** desktop GUI for **Linux and Windows** to calculate and verify file/text hashes, search directories for files matching a target hash, detect duplicate files safely, and identify unknown hash formats.
+
+---
+
+## Pre-Built Downloads (No Python Required)
+
+Download standalone executables from [GitHub Releases](https://github.com/gokulkrishnar16/linux-hash-finder/releases) (automatically built by GitHub Actions on every `v*` tag):
+
+- **Windows:** `hash-finder-windows-x64.exe`
+- **Linux (x86_64):** `hash-finder-linux-x86_64.tar.gz`
+- **Checksums:** `SHA256SUMS.txt` (verify your download before running!)
 
 ---
 
@@ -208,6 +223,21 @@ QT_QPA_PLATFORM=offscreen pytest -v
   ```bash
   sudo apt-get update && sudo apt-get install -y libxcb-cursor0 libegl1 libxkbcommon-x11-0 libgl1
   ```
+
+---
+
+## Privacy & Security
+
+- **100% Offline, Zero Telemetry:** This application makes zero network calls at runtime. No file paths, hashes, text inputs, or usage analytics are ever collected or transmitted.
+- **No Persistent Usage Logs:** Scanned paths and entered hashes stay in memory for the current session only.
+- **Safe File Handling:** Duplicate cleanup always asks for confirmation and moves files to the OS Trash / Windows Recycle Bin instead of permanently deleting them, without dereferencing symlinks.
+- **Export Awareness:** If you export search results (CSV/JSON) or hash reports (`.txt`), those local files include full file paths on your disk. Review them before sharing publicly.
+
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, test commands, and release tagging instructions.
 
 ---
 
