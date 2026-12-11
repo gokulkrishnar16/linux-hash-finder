@@ -11,6 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-00FF9D.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38BDF8.svg)](https://www.python.org/downloads/)
 [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20WSL2-8B949E.svg)](#installation)
+[![Built With](https://img.shields.io/badge/Built%20with-AI%20Vibe%20Coding-A855F7.svg)](#ai-vibe-coding-disclosure)
 
 [Downloads](#pre-built-downloads) •
 [Features](#features) •
@@ -206,6 +207,15 @@ Remove-Item -Recurse -Force .\linux-hash-finder
 ```
 
 </details>
+
+---
+
+## AI Vibe Coding Disclosure
+
+This project was built using **AI-assisted vibe coding** (interactive AI code generation, testing, and security hardening guided by human direction).
+
+- All core logic, GUI tabs, and security guards were generated iteratively and verified with automated `pytest` tests (`tests/`).
+- As with any open-source security or file-management utility, please review the source code, test against non-critical files first, and verify checksums before running pre-built binaries in sensitive environments.
 
 ---
 
