@@ -1,75 +1,200 @@
 # Linux Hash Finder
 
-A modern dark-themed **PySide6** desktop GUI for Linux to calculate and verify file/text hashes, search directories for files matching a target hash, detect duplicate files cleanly, and identify unknown hash strings.
+A modern dark-themed **PySide6** desktop GUI for Linux to calculate and verify file/text hashes, search directories for files matching a target hash, detect duplicate files safely, and identify unknown hash formats.
+
+---
 
 ## Features
 
 1. **Hash Calculator & Checksum Verifier**
    - Drag-and-drop files or type live UTF-8 text.
-   - Computes `MD5`, `SHA-1`, `SHA-224`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA3-256`, `SHA3-512`, `BLAKE2b`, `BLAKE2s`, and `CRC32` in a single streaming pass (256 KiB chunks).
+   - Computes `MD5`, `SHA-1`, `SHA-224`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA3-256`, `SHA3-512`, `BLAKE2b`, `BLAKE2s`, and `CRC32` in a single streaming pass (256 KiB buffer for large ISOs and archives).
    - Paste an expected checksum or load GNU/BSD checksum files (`SHA256SUMS`, `.sha256`, `.md5`) for instant `MATCH` / `MISMATCH` verification.
+   - Copy individual digests, toggle uppercase hex, or export all digests to a `.txt` file.
 
 2. **Find Files by Target Hash**
-   - Scan any directory tree for one or multiple target hashes (auto-detects algorithm by digest length or lets you pick explicitly).
-   - Filters: recursive, hidden files, symlinks, extension filters (`.iso, .deb, .tar.gz`), and minimum file size.
-   - Skips virtual Linux pseudo-filesystems (`/proc`, `/sys`, `/dev`, `/run`) when scanning `/`.
-   - Exports results to CSV or JSON.
+   - Scan any directory tree for one or multiple target hashes (one per line).
+   - Auto-detects candidate algorithms from hex digest length, or lets you pick a specific algorithm.
+   - Filters: recursive scan, hidden files (`.*`), symlinks, file extensions (`.iso, .deb, .tar.gz`), and minimum file size (KB).
+   - Automatically skips Linux virtual filesystems (`/proc`, `/sys`, `/dev`, `/run`) when scanning `/`.
+   - Export matched files to **CSV** or **JSON**.
 
 3. **Duplicate File Finder (3-Stage Pipeline)**
    - **Stage 1:** Group files by exact byte size.
    - **Stage 2:** Compute fast partial BLAKE2b (head + tail) for size collisions.
    - **Stage 3:** Confirm duplicates with a full cryptographic hash (`BLAKE2b`, `SHA-256`, `SHA-512`, `MD5`, `SHA-1`).
-   - Quick-select helpers ("Keep Oldest", "Keep Shortest Path") and safe Freedesktop.org **Move to Trash** (`gio trash` / `~/.local/share/Trash`).
+   - Quick-select helpers (**Keep Oldest**, **Keep Shortest Path**) and safe Freedesktop.org **Move to Trash** (`gio trash` or `~/.local/share/Trash`) with confirmation.
 
 4. **Hash Type Identifier & Local Wordlist Lookup**
-   - Identifies 20+ modular crypt and raw digest formats (`bcrypt`, `Argon2`, `yescrypt $y$`, `sha512crypt $6$`, `sha256crypt $5$`, `md5crypt $1$`, `NTLM`, `MD5`, `SHA-1`, `SHA-256`, `SHA-512`, `BLAKE2b`, `OCI/Docker sha256:`, etc.) with Hashcat mode & John the Ripper format hints.
-   - Includes a cancellable local wordlist lookup tool for authorized audits and recovery.
+   - Identifies modular crypt, KDF, and raw digest formats (`bcrypt`, `Argon2`, `yescrypt $y$`, `sha512crypt $6$`, `sha256crypt $5$`, `md5crypt $1$`, `Apache APR1`, `Django PBKDF2`, `MySQL`, `LDAP SSHA`, `OCI/Docker sha256:`, `NTLM`, `MD5`, `SHA-1`, `SHA-256`, `SHA-512`, `BLAKE2b`, `CRC32`) with Hashcat mode and John the Ripper format hints.
+   - Includes a cancellable local wordlist lookup tool (`MD5`, `SHA-1`, `SHA-224`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA3`, `BLAKE2`, and `NTLM`) for authorized local audits and recovery.
 
-## Requirements & Linux Installation
+---
 
-### System Dependencies
-- Python 3.10+
-- Qt6 runtime libraries (bundled with `PySide6` wheels; on minimal Linux installs, ensure `libxcb-cursor0` / `libegl1` / `libxkbcommon-x11-0` are installed):
-  - **Ubuntu / Debian:** `sudo apt install python3-venv python3-pip libxcb-cursor0 libegl1 libxkbcommon-x11-0`
-  - **Fedora:** `sudo dnf install python3 python3-pip mesa-libEGL xcb-util-cursor`
-  - **Arch:** `sudo pacman -S python python-pip xcb-util-cursor`
+## Requirements
 
-### Quick Install (Linux)
+- **OS:** Linux (Ubuntu, Debian, Kali, Linux Mint, Fedora, Arch, or Windows 10/11 WSL2)
+- **Python:** 3.10 or newer
+- **GUI Runtime:** Qt6 dependencies (`libxcb-cursor0`, `libegl1`, `libxkbcommon-x11-0`, and `libgl1` on minimal/WSL installs)
+
+### Distro System Packages (Optional Pre-Check)
+`install.sh` checks and installs missing `python3-venv` and Qt `xcb` packages automatically, or you can install them upfront:
+
+- **Ubuntu / Debian / Kali / Mint:**
+  ```bash
+  sudo apt-get update && sudo apt-get install -y git python3-venv python3-pip libxcb-cursor0 libegl1 libxkbcommon-x11-0 libgl1
+  ```
+- **Fedora:**
+  ```bash
+  sudo dnf install -y git python3 python3-pip xcb-util-cursor mesa-libEGL
+  ```
+- **Arch Linux:**
+  ```bash
+  sudo pacman -S --needed git python python-pip xcb-util-cursor
+  ```
+
+---
+
+## Installation
+
+### Option 1: Native Linux (Recommended)
 
 ```bash
+git clone https://github.com/gokulkrishnar16/linux-hash-finder.git
+cd linux-hash-finder
 chmod +x install.sh
 ./install.sh
 ```
 
-`install.sh` automatically checks for Python 3.10+, installs missing `python3-venv` / `libxcb-cursor0` system packages on Debian/Ubuntu/Fedora/Arch if needed, builds `.venv`, and installs the desktop launcher to `~/.local/share/applications/hash-finder.desktop`.
+What `install.sh` does:
+1. Verifies Python 3.10+ and installs missing `python3-venv` / Qt `libxcb-cursor0` packages if needed.
+2. Creates an isolated virtual environment in `.venv/` inside the project folder.
+3. Installs `linux-hash-finder` and `PySide6`.
+4. Symlinks `~/.local/bin/hash-finder` and installs the desktop entry (`~/.local/share/applications/hash-finder.desktop`) and SVG icon.
 
-If you downloaded the files on Windows and see `\r` / `bad interpreter` errors on Linux, normalize line endings first:
+---
+
+### Option 2: Windows Subsystem for Linux (WSL / Kali WSL / Ubuntu WSL)
+
+Clone into your Linux home folder (`~/linux-hash-finder`) rather than running inside `/mnt/c` for much faster filesystem performance:
 
 ```bash
-sed -i 's/\r$//' install.sh
+# Clean up any accidental ~/.venv if you created one earlier
+cd ~
+deactivate 2>/dev/null || true
+rm -rf ~/.venv
+
+# Clone from GitHub (or from your local Windows path: /mnt/c/Users/<you>/.../linux-hash-finder)
+git clone https://github.com/gokulkrishnar16/linux-hash-finder.git ~/linux-hash-finder
+cd ~/linux-hash-finder
+
 chmod +x install.sh
 ./install.sh
 ```
 
-Or run manually in a virtual environment:
+If launching on minimal Kali/Ubuntu WSL reports a missing OpenGL library (`libGL.so.1`), run:
 
 ```bash
+sudo apt-get update && sudo apt-get install -y libgl1 libxcb-cursor0 libegl1 libxkbcommon-x11-0
+```
+
+> **Note:** Windows 11 WSL2 includes **WSLg** so GUI windows open natively. On Windows 10 WSL, run an X server on Windows (such as VcXsrv or X410) and set `DISPLAY` before launching.
+
+---
+
+### Option 3: Manual Virtual Environment Install
+
+Make sure you are inside the `linux-hash-finder` directory (where `pyproject.toml` lives):
+
+```bash
+cd linux-hash-finder
 python3 -m venv .venv
 source .venv/bin/activate
+pip install --upgrade pip
 pip install -e .
 hash-finder
 ```
 
-You can also pass a file or folder directly on launch (great for file manager right-click actions):
+---
 
-```bash
-hash-finder ~/Downloads/ubuntu.iso
-hash-finder ~/Downloads
-```
+## Usage
+
+### Launching the App
+
+- From your Linux application menu: search for **Linux Hash Finder**.
+- From terminal:
+  ```bash
+  hash-finder
+  ```
+  If `~/.local/bin` is not yet in your `$PATH`, run:
+  ```bash
+  ~/.local/bin/hash-finder
+  ```
+- Open directly with a target file or directory:
+  ```bash
+  hash-finder ~/Downloads/ubuntu.iso   # Opens Hash Calculator and hashes the file
+  hash-finder ~/Downloads              # Pre-fills Find by Hash & Duplicate Finder
+  ```
+
+### Quick Test Checksums
+
+To test the **Hash Calculator** (`Text Mode` -> type `linux` with no trailing newline):
+- **MD5:** `e206a54e97690cce50cc872dd70ee896`
+- **SHA-1:** `ba324ca7b1c77fc20bb970d5aff6eea9377918a5`
+- **SHA-256:** `caf90169eefa5f807d577486b9f795ab86ae2983c5c20806cff959117e90af18`
+- **CRC32:** `9211474f`
+
+---
 
 ## Running Tests
 
+Install dev dependencies (`pytest` and `pytest-qt`) and run the suite with offscreen Qt rendering:
+
 ```bash
+cd linux-hash-finder
+source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -v
+QT_QPA_PLATFORM=offscreen pytest -v
 ```
+
+---
+
+## Troubleshooting
+
+- **`ERROR: file:///home/<user> does not appear to be a Python project: neither 'setup.py' nor 'pyproject.toml' found`**
+  You ran `pip install -e .` outside the repository folder. Run `cd ~/linux-hash-finder` first (confirm `ls pyproject.toml` exists), then run `./install.sh` or `pip install -e .`.
+
+- **`hash-finder: command not found`**
+  `~/.local/bin` is not in your `$PATH` yet. Run `~/.local/bin/hash-finder`, or add this line to `~/.bashrc` / `~/.zshrc` and reload your shell:
+  ```bash
+  export PATH="$HOME/.local/bin:$PATH"
+  ```
+
+- **`/usr/bin/env: 'bash\r': No such file or directory`**
+  Line endings were converted to Windows CRLF during a manual copy. Fix with:
+  ```bash
+  sed -i 's/\r$//' install.sh
+  chmod +x install.sh
+  ./install.sh
+  ```
+
+- **`qt.qpa.plugin: Could not load the Qt platform plugin "xcb"`**
+  Install the missing Qt X11 cursor and EGL runtime libraries:
+  ```bash
+  sudo apt-get update && sudo apt-get install -y libxcb-cursor0 libegl1 libxkbcommon-x11-0 libgl1
+  ```
+
+---
+
+## Uninstall
+
+```bash
+rm -f ~/.local/bin/hash-finder
+rm -f ~/.local/share/applications/hash-finder.desktop
+rm -f ~/.local/share/icons/hicolor/scalable/apps/hash-finder.svg
+rm -rf ~/linux-hash-finder
+```
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
