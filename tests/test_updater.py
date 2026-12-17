@@ -210,3 +210,46 @@ def test_apply_in_app_update_git_source_mode(tmp_path: Path) -> None:
     assert "1.5.0" in result.message
     assert run_mock.call_count == 2
     spawn_mock.assert_called_once()
+
+
+def test_apply_in_app_update_linux_deb_and_uv_fallback(tmp_path: Path) -> None:
+    info = UpdateInfo(
+        update_available=True,
+        current_version="1.4.0",
+        latest_version="1.5.0",
+        release_url="https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v1.5.0",
+        assets={
+            "SHA256SUMS.txt": "https://github.com/gokulkrishnar16/linux-hash-finder/releases/download/v1.5.0/SHA256SUMS.txt",
+            "linux-hash-finder_1.5.0_amd64.deb": "https://github.com/gokulkrishnar16/linux-hash-finder/releases/download/v1.5.0/linux-hash-finder_1.5.0_amd64.deb",
+        },
+    )
+    fake_deb = tmp_path / "linux-hash-finder_1.5.0_amd64.deb"
+    fake_deb.write_bytes(b"deb")
+    with (
+        patch("hash_finder.core.updater.detect_install_mode", return_value=("linux_deb", Path("/opt/hash-finder/hash-finder"))),
+        patch("hash_finder.core.updater.download_and_verify_asset", return_value=fake_deb) as dl_mock,
+        patch("hash_finder.core.updater._install_deb_package") as deb_mock,
+        patch("hash_finder.core.updater._spawn_detached") as spawn_mock,
+    ):
+        res = apply_in_app_update(info, relaunch=False)
+
+    assert res.success is True
+    assert res.relaunch_required is False
+    dl_mock.assert_called_once()
+    deb_mock.assert_called_once_with(fake_deb)
+    spawn_mock.assert_not_called()
+
+    # git_source with pip unavailable falls back cleanly to uv
+    git_ok = MagicMock(returncode=0, stdout="", stderr="")
+    pip_missing = MagicMock(returncode=1, stdout="", stderr="No module named pip")
+    uv_ok = MagicMock(returncode=0, stdout="", stderr="")
+    with (
+        patch("hash_finder.core.updater.detect_install_mode", return_value=("git_source", tmp_path)),
+        patch(
+            "hash_finder.core.updater.shutil.which",
+            side_effect=lambda name: name if name in {"git", "uv"} else None,
+        ),
+        patch("hash_finder.core.updater.subprocess.run", side_effect=[git_ok, pip_missing, uv_ok]),
+    ):
+        uv_res = apply_in_app_update(info, relaunch=False)
+    assert uv_res.success is True

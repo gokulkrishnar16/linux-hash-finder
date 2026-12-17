@@ -25,9 +25,10 @@ from .core.scanner import (
     parse_exclude_dirs,
     parse_extensions,
 )
+from .core.updater import apply_in_app_update, check_for_updates
 
 CLI_SUBCOMMANDS: frozenset[str] = frozenset(
-    {"hash", "search", "duplicates", "verify", "identify", "gpg"}
+    {"hash", "search", "duplicates", "verify", "identify", "gpg", "update"}
 )
 
 
@@ -91,6 +92,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_gpg.add_argument("signature", help="Path to .sig or .asc signature file")
     p_gpg.add_argument("file", nargs="?", default=None, help="Data file for detached signatures")
     p_gpg.add_argument("--json", action="store_true", help="Output JSON")
+
+    # update
+    p_upd = sub.add_parser("update", help="Check and apply verified updates in-place")
+    p_upd.add_argument("--check", action="store_true", help="Only check for a newer release")
+    p_upd.add_argument("--json", action="store_true", help="Output JSON")
 
     return parser
 
@@ -264,5 +270,58 @@ def run_cli(argv: list[str]) -> int:
         else:
             print(f"[{res.status}] {res.summary}")
         return 0 if res.valid else 1
+
+    if args.command == "update":
+        info = check_for_updates(__version__)
+        if info.error:
+            if args.json:
+                print(json.dumps({"success": False, "error": info.error}, indent=2))
+            else:
+                print(f"Update check failed: {info.error}", file=sys.stderr)
+            return 1
+
+        if args.check or not info.update_available:
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "current_version": info.current_version,
+                            "latest_version": info.latest_version,
+                            "update_available": info.update_available,
+                            "assets": list(info.assets.keys()),
+                        },
+                        indent=2,
+                    )
+                )
+            elif info.update_available:
+                print(f"Update available: v{info.latest_version} (current: v{info.current_version})")
+            else:
+                print(f"Already up to date (v{info.current_version}).")
+            return 0
+
+        try:
+            upd_res = apply_in_app_update(info, relaunch=False)
+        except Exception as exc:
+            if args.json:
+                print(json.dumps({"success": False, "error": str(exc)}, indent=2))
+            else:
+                print(f"Update failed: {exc}", file=sys.stderr)
+            return 1
+
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "success": upd_res.success,
+                        "current_version": info.current_version,
+                        "latest_version": info.latest_version,
+                        "message": upd_res.message,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(upd_res.message)
+        return 0 if upd_res.success else 1
 
     return 2

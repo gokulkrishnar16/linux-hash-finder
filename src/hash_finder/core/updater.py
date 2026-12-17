@@ -172,6 +172,25 @@ def check_for_updates(
     )
 
 
+def _ps_quote(value: Path | str) -> str:
+    return str(value).replace("'", "''")
+
+
+def _is_deb_install(target_path: Path) -> bool:
+    if target_path == Path("/opt/hash-finder/hash-finder"):
+        return True
+    dpkg_query = shutil.which("dpkg-query") or shutil.which("dpkg")
+    if not dpkg_query:
+        return False
+    proc = subprocess.run(
+        [dpkg_query, "-S", str(target_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.returncode == 0 and "linux-hash-finder" in proc.stdout
+
+
 def detect_install_mode() -> tuple[str, Path]:
     """Identify how the app is currently installed so updates apply in-place."""
     if getattr(sys, "frozen", False):
@@ -180,7 +199,10 @@ def detect_install_mode() -> tuple[str, Path]:
         appimage = os.environ.get("APPIMAGE")
         if appimage:
             return ("linux_appimage", Path(appimage).resolve())
-        return ("linux_binary", Path(sys.executable).resolve())
+        exe_path = Path(sys.executable).resolve()
+        if _is_deb_install(exe_path):
+            return ("linux_deb", exe_path)
+        return ("linux_binary", exe_path)
 
     repo_root = Path(__file__).resolve().parents[3]
     if (repo_root / ".git").is_dir():
@@ -333,12 +355,54 @@ def _replace_posix_binary(new_bin: Path, target_bin: Path) -> None:
     raise PermissionError(f"No write permission to update {target_bin}")
 
 
+def _install_deb_package(deb_path: Path) -> None:
+    dpkg = shutil.which("dpkg")
+    if not dpkg:
+        raise RuntimeError("dpkg command not found to install .deb update")
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    if is_root:
+        cmd = [dpkg, "-i", str(deb_path)]
+    else:
+        pkexec = shutil.which("pkexec")
+        if not pkexec:
+            raise PermissionError("pkexec not found; install update package with sudo dpkg -i")
+        cmd = [pkexec, dpkg, "-i", str(deb_path)]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or "dpkg -i failed")
+
+
+def _install_python_editable_or_upgrade(target_path: Path | None, package_spec: str | None) -> None:
+    if target_path is not None:
+        pip_cmd = [sys.executable, "-m", "pip", "install", "--no-deps", "-e", str(target_path)]
+    else:
+        pip_cmd = [sys.executable, "-m", "pip", "install", "--upgrade", str(package_spec)]
+
+    pip_proc = subprocess.run(pip_cmd, capture_output=True, text=True, check=False)
+    if pip_proc.returncode == 0:
+        return
+
+    uv_bin = shutil.which("uv")
+    if uv_bin:
+        if target_path is not None:
+            uv_cmd = [uv_bin, "pip", "install", "--python", sys.executable, "--no-deps", "-e", str(target_path)]
+        else:
+            uv_cmd = [uv_bin, "pip", "install", "--python", sys.executable, "--upgrade", str(package_spec)]
+        uv_proc = subprocess.run(uv_cmd, capture_output=True, text=True, check=False)
+        if uv_proc.returncode == 0:
+            return
+        raise RuntimeError(uv_proc.stderr.strip() or pip_proc.stderr.strip() or "Package update failed")
+
+    raise RuntimeError(pip_proc.stderr.strip() or "pip update failed")
+
+
 def apply_in_app_update(
     info: UpdateInfo,
     cancel_event: threading.Event | None = None,
     progress_callback: Callable[[int, int], None] | None = None,
+    relaunch: bool = True,
 ) -> UpdateApplyResult:
-    """Download, verify, install, and schedule relaunch for the current installation."""
+    """Download, verify, install, and optionally schedule relaunch for the current installation."""
     if not info.update_available:
         return UpdateApplyResult(False, False, "Already on the latest version.")
 
@@ -356,13 +420,16 @@ def apply_in_app_update(
             progress_callback=progress_callback,
         )
         helper = staging_dir / "apply_update.ps1"
+        relaunch_line = (
+            f"Start-Process -FilePath '{_ps_quote(target_path)}'\n" if relaunch else ""
+        )
         helper.write_text(
             (
                 f"Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue\n"
                 "Start-Sleep -Milliseconds 300\n"
-                f"Move-Item -LiteralPath '{new_exe}' -Destination '{target_path}' -Force\n"
-                f"Start-Process -FilePath '{target_path}'\n"
-                f"Remove-Item -LiteralPath '{staging_dir}' -Recurse -Force -ErrorAction SilentlyContinue\n"
+                f"Move-Item -LiteralPath '{_ps_quote(new_exe)}' -Destination '{_ps_quote(target_path)}' -Force\n"
+                f"{relaunch_line}"
+                f"Remove-Item -LiteralPath '{_ps_quote(staging_dir)}' -Recurse -Force -ErrorAction SilentlyContinue\n"
             ),
             encoding="utf-8",
         )
@@ -378,7 +445,12 @@ def apply_in_app_update(
                 str(helper),
             ]
         )
-        return UpdateApplyResult(True, True, f"Updated to v{info.latest_version}. Restarting...")
+        msg = (
+            f"Updated to v{info.latest_version}. Restarting..."
+            if relaunch
+            else f"Updated to v{info.latest_version}."
+        )
+        return UpdateApplyResult(True, relaunch, msg)
 
     if mode == "linux_appimage":
         new_appimage = download_and_verify_asset(
@@ -390,8 +462,39 @@ def apply_in_app_update(
         )
         _replace_posix_binary(new_appimage, target_path)
         shutil.rmtree(staging_dir, ignore_errors=True)
-        _spawn_detached([str(target_path)])
-        return UpdateApplyResult(True, True, f"Updated AppImage to v{info.latest_version}. Restarting...")
+        if relaunch:
+            _spawn_detached([str(target_path)])
+        msg = (
+            f"Updated AppImage to v{info.latest_version}. Restarting..."
+            if relaunch
+            else f"Updated AppImage to v{info.latest_version}."
+        )
+        return UpdateApplyResult(True, relaunch, msg)
+
+    if mode == "linux_deb":
+        deb_asset = next(
+            (name for name in info.assets if name.endswith("_amd64.deb")),
+            None,
+        )
+        if deb_asset:
+            deb_file = download_and_verify_asset(
+                info,
+                deb_asset,
+                staging_dir,
+                cancel_event=cancel_event,
+                progress_callback=progress_callback,
+            )
+            _install_deb_package(deb_file)
+            shutil.rmtree(staging_dir, ignore_errors=True)
+            if relaunch:
+                _spawn_detached([str(target_path)])
+            msg = (
+                f"Updated .deb package to v{info.latest_version}. Restarting..."
+                if relaunch
+                else f"Updated .deb package to v{info.latest_version}."
+            )
+            return UpdateApplyResult(True, relaunch, msg)
+        mode = "linux_binary"
 
     if mode == "linux_binary":
         archive = download_and_verify_asset(
@@ -404,8 +507,14 @@ def apply_in_app_update(
         extracted = extract_linux_binary_from_tar_gz(archive, staging_dir)
         _replace_posix_binary(extracted, target_path)
         shutil.rmtree(staging_dir, ignore_errors=True)
-        _spawn_detached([str(target_path)])
-        return UpdateApplyResult(True, True, f"Updated binary to v{info.latest_version}. Restarting...")
+        if relaunch:
+            _spawn_detached([str(target_path)])
+        msg = (
+            f"Updated binary to v{info.latest_version}. Restarting..."
+            if relaunch
+            else f"Updated binary to v{info.latest_version}."
+        )
+        return UpdateApplyResult(True, relaunch, msg)
 
     if mode == "git_source":
         shutil.rmtree(staging_dir, ignore_errors=True)
@@ -420,33 +529,26 @@ def apply_in_app_update(
         )
         if pull.returncode != 0:
             raise RuntimeError(pull.stderr.strip() or pull.stdout.strip() or "git pull failed")
-        pip_proc = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--no-deps", "-e", str(target_path)],
-            capture_output=True,
-            text=True,
-            check=False,
+        _install_python_editable_or_upgrade(target_path, None)
+        if relaunch:
+            _spawn_detached([sys.executable, "-m", "hash_finder.main"], cwd=target_path)
+        msg = (
+            f"Updated source install to v{info.latest_version}. Restarting..."
+            if relaunch
+            else f"Updated source install to v{info.latest_version}."
         )
-        if pip_proc.returncode != 0:
-            raise RuntimeError(pip_proc.stderr.strip() or "pip install failed")
-        _spawn_detached([sys.executable, "-m", "hash_finder.main"], cwd=target_path)
-        return UpdateApplyResult(True, True, f"Updated source install to v{info.latest_version}. Restarting...")
+        return UpdateApplyResult(True, relaunch, msg)
 
     # pip_package
     shutil.rmtree(staging_dir, ignore_errors=True)
-    pip_proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "--upgrade",
-            f"git+https://github.com/{GITHUB_REPO}.git@v{info.latest_version}",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
+    _install_python_editable_or_upgrade(
+        None, f"git+https://github.com/{GITHUB_REPO}.git@v{info.latest_version}"
     )
-    if pip_proc.returncode != 0:
-        raise RuntimeError(pip_proc.stderr.strip() or "pip upgrade failed")
-    _spawn_detached([sys.executable, "-m", "hash_finder.main"])
-    return UpdateApplyResult(True, True, f"Updated package to v{info.latest_version}. Restarting...")
+    if relaunch:
+        _spawn_detached([sys.executable, "-m", "hash_finder.main"])
+    msg = (
+        f"Updated package to v{info.latest_version}. Restarting..."
+        if relaunch
+        else f"Updated package to v{info.latest_version}."
+    )
+    return UpdateApplyResult(True, relaunch, msg)

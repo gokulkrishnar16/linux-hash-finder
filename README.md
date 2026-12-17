@@ -192,6 +192,7 @@ hash-finder duplicates ~/Pictures --algo BLAKE2b
 hash-finder verify SHA256SUMS ~/Downloads
 hash-finder identify '$2b$12$...'
 hash-finder gpg SHA256SUMS.gpg SHA256SUMS
+hash-finder update --check          # Check/install verified updates in terminal
 ```
 
 <details>

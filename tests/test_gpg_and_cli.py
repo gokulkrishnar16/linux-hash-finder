@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from hash_finder.cli import run_cli
 from hash_finder.core.gpg import parse_gpg_status, verify_gpg_signature
+from hash_finder.core.updater import UpdateApplyResult, UpdateInfo
 
 
 def test_parse_gpg_status_variants() -> None:
@@ -85,3 +86,28 @@ def test_cli_subcommands_end_to_end(tmp_path: Path, capsys) -> None:
     assert run_cli(["identify", sha, "--json"]) == 0
     out_id = json.loads(capsys.readouterr().out)
     assert any(m["name"] == "SHA-256" for m in out_id)
+
+    # 6. update --check --json & apply (mocked)
+    mock_info = UpdateInfo(
+        update_available=True,
+        current_version="1.4.0",
+        latest_version="1.5.0",
+        release_url="https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v1.5.0",
+        assets={"SHA256SUMS.txt": "https://github.com/gokulkrishnar16/linux-hash-finder/releases/download/v1.5.0/SHA256SUMS.txt"},
+    )
+    with patch("hash_finder.cli.check_for_updates", return_value=mock_info):
+        assert run_cli(["update", "--check", "--json"]) == 0
+    out_upd_chk = json.loads(capsys.readouterr().out)
+    assert out_upd_chk["update_available"] is True
+    assert out_upd_chk["latest_version"] == "1.5.0"
+
+    with (
+        patch("hash_finder.cli.check_for_updates", return_value=mock_info),
+        patch(
+            "hash_finder.cli.apply_in_app_update",
+            return_value=UpdateApplyResult(True, False, "Updated to v1.5.0."),
+        ),
+    ):
+        assert run_cli(["update", "--json"]) == 0
+    out_upd_apply = json.loads(capsys.readouterr().out)
+    assert out_upd_apply["success"] is True
