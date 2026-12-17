@@ -5,7 +5,14 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from hash_finder.core.scanner import ScanOptions, find_duplicates, find_files_by_hash, parse_extensions
+from hash_finder.core.scanner import (
+    DEFAULT_EXCLUDED_DIRS,
+    ScanOptions,
+    find_duplicates,
+    find_files_by_hash,
+    parse_exclude_dirs,
+    parse_extensions,
+)
 
 
 def test_find_files_by_hash_auto_and_filters(tmp_path: Path) -> None:
@@ -94,3 +101,29 @@ def test_follow_symlinks_cycle_protection(tmp_path: Path) -> None:
     )
     assert len(res.hits) == 1
     assert res.hits[0].path == target
+
+
+def test_exclude_dirs_preset_skips_dev_folders(tmp_path: Path) -> None:
+    nm = tmp_path / "node_modules" / "pkg"
+    nm.mkdir(parents=True)
+    ignored = nm / "dup.bin"
+    ignored.write_bytes(b"same-payload")
+
+    real_dir = tmp_path / "src"
+    real_dir.mkdir()
+    kept = real_dir / "dup.bin"
+    kept.write_bytes(b"same-payload")
+
+    digest = hashlib.sha256(b"same-payload").hexdigest()
+    res = find_files_by_hash(
+        tmp_path,
+        [digest],
+        algorithm="SHA-256",
+        options=ScanOptions(
+            recursive=True,
+            exclude_dirs=DEFAULT_EXCLUDED_DIRS,
+            max_workers=2,
+        ),
+    )
+    assert [h.path for h in res.hits] == [kept]
+    assert parse_exclude_dirs(" node_modules ; .git , /dist/ ") == ("node_modules", ".git", "dist")

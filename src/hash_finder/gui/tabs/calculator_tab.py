@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...core.gpg import verify_gpg_signature
 from ...core.hasher import (
     SUPPORTED_ALGORITHMS,
     ManifestVerificationEntry,
@@ -39,7 +40,7 @@ from ...core.hasher import (
     verify_hash,
 )
 from ...core.i18n import tr
-from ...core.scanner import SearchProgress
+from ...core.scanner import DEFAULT_EXCLUDED_DIRS, SearchProgress
 from ..theme import monospace_font
 from ..workers import FileHashWorker, FolderHashWorker, ManifestVerifyWorker, start_worker
 
@@ -225,6 +226,9 @@ class CalculatorTab(QWidget):
         self.batch_recursive_cb = QCheckBox()
         self.batch_recursive_cb.setChecked(True)
         batch_btn_row.addWidget(self.batch_recursive_cb)
+        self.batch_skip_dev_cb = QCheckBox()
+        self.batch_skip_dev_cb.setChecked(True)
+        batch_btn_row.addWidget(self.batch_skip_dev_cb)
         batch_btn_row.addStretch()
 
         self.batch_hash_btn = QPushButton()
@@ -307,6 +311,10 @@ class CalculatorTab(QWidget):
         self.load_sums_btn.clicked.connect(self._load_checksum_file)
         verify_layout.addWidget(self.load_sums_btn)
 
+        self.verify_gpg_btn = QPushButton()
+        self.verify_gpg_btn.clicked.connect(self._verify_gpg_signature)
+        verify_layout.addWidget(self.verify_gpg_btn)
+
         self.export_btn = QPushButton()
         self.export_btn.clicked.connect(self._export_hashes)
         verify_layout.addWidget(self.export_btn)
@@ -366,6 +374,7 @@ class CalculatorTab(QWidget):
         self.batch_browse_btn.setText(tr("common.browse"))
         self.batch_algo_label.setText(tr("common.algorithm"))
         self.batch_recursive_cb.setText(tr("common.recursive"))
+        self.batch_skip_dev_cb.setText(tr("common.skip_dev_dirs"))
         self.batch_hash_btn.setText(tr("calc.batch_hash_folder"))
         self.batch_verify_btn.setText(tr("calc.batch_verify_manifest"))
         self.batch_export_btn.setText(tr("calc.batch_export_manifest"))
@@ -391,6 +400,7 @@ class CalculatorTab(QWidget):
         self.verify_group.setTitle(tr("calc.verify_group"))
         self.expected_input.setPlaceholderText(tr("calc.expected_placeholder"))
         self.load_sums_btn.setText(tr("calc.load_checksum"))
+        self.verify_gpg_btn.setText(tr("calc.verify_gpg"))
         self.export_btn.setText(tr("calc.export_all"))
         self._refresh_table()
 
@@ -623,6 +633,37 @@ class CalculatorTab(QWidget):
         self.expected_input.setText(chosen.digest)
         self._set_status(f"Loaded expected checksum for {chosen.filename}")
 
+    def _verify_gpg_signature(self) -> None:
+        start_dir = str(self._current_file.parent if self._current_file else Path.home())
+        sig_path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr("calc.verify_gpg"),
+            start_dir,
+            "PGP/GPG Signatures (*.sig *.asc *.gpg);;All Files (*)",
+        )
+        if not sig_path:
+            return
+        try:
+            result = verify_gpg_signature(sig_path, target_path=self._current_file)
+        except Exception as exc:
+            QMessageBox.critical(self, "GPG Verification Error", str(exc))
+            return
+
+        self._set_status(f"GPG [{result.status}]: {result.summary}")
+        if result.valid:
+            fp_line = f"\nFingerprint: {result.fingerprint}" if result.fingerprint else ""
+            QMessageBox.information(
+                self,
+                "GPG Signature Valid",
+                f"{result.summary}{fp_line}",
+            )
+        else:
+            QMessageBox.warning(
+                self,
+                f"GPG Verification ({result.status})",
+                result.summary,
+            )
+
     def _export_hashes(self) -> None:
         if not self._current_digests:
             QMessageBox.information(self, "Nothing to Export", "Compute hashes for a file or text first.")
@@ -682,6 +723,7 @@ class CalculatorTab(QWidget):
             root=folder,
             algorithm=self._batch_algorithm,
             recursive=self.batch_recursive_cb.isChecked(),
+            exclude_dirs=DEFAULT_EXCLUDED_DIRS if self.batch_skip_dev_cb.isChecked() else (),
         )
         worker.progress.connect(self._on_batch_folder_progress)
         self._thread, self._worker = start_worker(

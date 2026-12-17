@@ -1,5 +1,6 @@
 """Core hashing, scanning, identification, i18n, and safe-trash modules."""
 
+from .gpg import GpgVerificationResult, is_gpg_available, parse_gpg_status, verify_gpg_signature
 from .hasher import (
     HMAC_ALGORITHMS,
     SUPPORTED_ALGORITHMS,
@@ -17,26 +18,33 @@ from .hasher import (
 )
 from .identifier import HashMatch, identify_hash
 from .scanner import (
+    DEFAULT_EXCLUDED_DIRS,
     DuplicateGroup,
     DuplicateScanResult,
     FileHashHit,
+    ScanOptions,
     SearchProgress,
     find_duplicates,
     find_files_by_hash,
     hash_folder_manifest,
+    parse_exclude_dirs,
+    parse_extensions,
 )
 from .trash import move_to_trash
 from .updater import UpdateInfo, check_for_updates, is_newer_version, parse_version
 from .wordlist import WordlistResult, lookup_wordlist
 
 __all__ = [
+    "DEFAULT_EXCLUDED_DIRS",
     "HMAC_ALGORITHMS",
     "SUPPORTED_ALGORITHMS",
     "DuplicateGroup",
     "DuplicateScanResult",
     "FileHashHit",
+    "GpgVerificationResult",
     "HashMatch",
     "ManifestVerificationEntry",
+    "ScanOptions",
     "SearchProgress",
     "UpdateInfo",
     "WordlistResult",
@@ -50,13 +58,18 @@ __all__ = [
     "find_files_by_hash",
     "hash_folder_manifest",
     "identify_hash",
+    "is_gpg_available",
     "is_newer_version",
     "lookup_wordlist",
     "move_to_trash",
     "normalize_hash",
     "parse_checksum_file",
+    "parse_exclude_dirs",
+    "parse_extensions",
+    "parse_gpg_status",
     "parse_version",
     "safe_manifest_target",
     "verify_checksum_manifest",
+    "verify_gpg_signature",
     "verify_hash",
 ]

@@ -56,9 +56,9 @@
 
 | Tool | What It Does | Highlights |
 | :--- | :--- | :--- |
-| **Hash Calculator** | Compute & verify checksums, HMACs, and folder manifests | Drag-and-drop files/folders, 256 KiB streaming, `HMAC-SHA256`/etc., batch `SHA256SUMS` verify, `MATCH`/`MISMATCH` |
-| **Find by Hash** | Search directory trees for one or multiple target hashes | Auto-detects algorithm by length, extension/size/hidden filters, skips `/proc` `/sys` `/dev` `/run`, CSV/JSON export |
-| **Duplicate Finder** | Find identical files fast with a 3-stage pipeline | Size -> Partial BLAKE2b -> Full hash, "Keep Oldest" / "Keep Shortest Path", safe OS Trash / Recycle Bin |
+| **Hash Calculator** | Compute & verify checksums, HMACs, GPG sigs & manifests | Drag-and-drop files/folders, 256 KiB streaming, `HMAC-SHA256`, batch `SHA256SUMS` verify, `.sig`/`.asc` GPG verify |
+| **Find by Hash** | Search directory trees for one or multiple target hashes | Multi-core parallel scan, Auto algorithm inference, extension/size/hidden & dev-folder exclusions, CSV/JSON |
+| **Duplicate Finder** | Find identical files fast with a 3-stage pipeline | Parallel Size -> Partial BLAKE2b -> Full hash, dev-folder exclusions, "Keep Oldest", OS Trash / Recycle Bin |
 | **Hash Identifier** | Identify unknown hashes & run local wordlist checks | 20+ formats (`bcrypt`, `Argon2`, `yescrypt`, `$6$`, `$5$`, `$1$`, `NTLM`, `SHA-256`, `BLAKE2b`), Hashcat & John hints |
 
 ### Supported Algorithms & Languages
@@ -75,7 +75,9 @@ No Python setup required. Grab standalone executables from **[GitHub Releases](h
 | **Platform** | **Asset** | **Notes** |
 | :--- | :--- | :--- |
 | **Windows (x64)** | `hash-finder-windows-x64.exe` | Single-file executable with Windows PE version metadata & SLSA build provenance |
-| **Linux (x86_64)** | `hash-finder-linux-x86_64.tar.gz` | Includes executable, `.desktop` file, and SVG icon |
+| **Linux (Debian/Ubuntu/Kali)** | `linux-hash-finder_<ver>_amd64.deb` | Native `.deb` package (`sudo apt install ./linux-hash-finder_*.deb`) |
+| **Linux (Portable AppImage)** | `hash-finder-linux-x86_64.AppImage` | Portable single-file AppImage (`chmod +x` and run on any distro) |
+| **Linux (Tarball)** | `hash-finder-linux-x86_64.tar.gz` | Standalone binary + `.desktop` file + SVG icon |
 | **Verification** | `SHA256SUMS.txt` | Verify downloaded binaries before running |
 
 <details>
@@ -172,10 +174,21 @@ hash-finder --lang es               # Launch in Spanish (en, es, fr, de, hi, ta,
 hash-finder ~/Downloads/ubuntu.iso  # Open directly in Hash Calculator
 hash-finder ~/Downloads             # Pre-fill directory in Search & Duplicates
 
-# Windows
+# Windows GUI
 .\.venv\Scripts\pythonw.exe -m hash_finder.main
 .\.venv\Scripts\pythonw.exe -m hash_finder.main --lang hi
 .\.venv\Scripts\pythonw.exe -m hash_finder.main "C:\Users\you\Downloads"
+```
+
+### Headless CLI Mode (No Display / SSH Servers)
+
+```bash
+hash-finder hash ubuntu.iso --algo SHA-256 --json
+hash-finder search ~/Downloads <sha256_hash> --ext .iso --exclude node_modules,.git
+hash-finder duplicates ~/Pictures --algo BLAKE2b
+hash-finder verify SHA256SUMS ~/Downloads
+hash-finder identify '$2b$12$...'
+hash-finder gpg SHA256SUMS.gpg SHA256SUMS
 ```
 
 <details>

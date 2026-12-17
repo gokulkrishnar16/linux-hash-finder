@@ -34,7 +34,15 @@ from PySide6.QtWidgets import (
 
 from ...core.hasher import SUPPORTED_ALGORITHMS, format_size
 from ...core.i18n import tr
-from ...core.scanner import FileHashHit, ScanOptions, SearchProgress, SearchResult, parse_extensions
+from ...core.scanner import (
+    DEFAULT_EXCLUDED_DIRS,
+    FileHashHit,
+    ScanOptions,
+    SearchProgress,
+    SearchResult,
+    parse_exclude_dirs,
+    parse_extensions,
+)
 from ..theme import monospace_font
 from ..workers import HashSearchWorker, start_worker
 
@@ -153,6 +161,20 @@ class SearchTab(QWidget):
 
         root.addLayout(filters_row)
 
+        # Exclusion presets row
+        excl_row = QHBoxLayout()
+        self.skip_dev_cb = QCheckBox()
+        self.skip_dev_cb.setChecked(True)
+        self.skip_dev_cb.toggled.connect(lambda on: self.exclude_input.setEnabled(on))
+        excl_row.addWidget(self.skip_dev_cb)
+
+        self.exclude_label = QLabel()
+        excl_row.addWidget(self.exclude_label)
+        self.exclude_input = QLineEdit(", ".join(DEFAULT_EXCLUDED_DIRS))
+        self.exclude_input.setFont(monospace_font(9))
+        excl_row.addWidget(self.exclude_input, 1)
+        root.addLayout(excl_row)
+
         # Progress bar + status
         self.progress_bar = QProgressBar()
         self.progress_bar.setVisible(False)
@@ -208,6 +230,9 @@ class SearchTab(QWidget):
         self.symlinks_cb.setText(tr("common.follow_symlinks"))
         self.ext_label.setText(tr("common.extensions"))
         self.ext_input.setPlaceholderText(tr("search.ext_placeholder"))
+        self.skip_dev_cb.setText(tr("common.skip_dev_dirs"))
+        self.exclude_label.setText(tr("common.exclude_dirs"))
+        self.exclude_input.setPlaceholderText(tr("common.exclude_placeholder"))
         self.min_kb_label.setText(tr("search.min_kb"))
         self.scan_btn.setText(tr("search.start"))
         self.cancel_btn.setText(tr("common.cancel"))
@@ -254,6 +279,7 @@ class SearchTab(QWidget):
             include_hidden=self.hidden_cb.isChecked(),
             follow_symlinks=self.symlinks_cb.isChecked(),
             extensions=parse_extensions(self.ext_input.text()),
+            exclude_dirs=parse_exclude_dirs(self.exclude_input.text()) if self.skip_dev_cb.isChecked() else (),
             min_size=self.min_kb_spin.value() * 1024,
         )
 

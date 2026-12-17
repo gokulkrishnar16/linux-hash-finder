@@ -25,7 +25,15 @@ from PySide6.QtWidgets import (
 
 from ...core.hasher import format_size
 from ...core.i18n import tr
-from ...core.scanner import DuplicateGroup, DuplicateScanResult, ScanOptions, SearchProgress, parse_extensions
+from ...core.scanner import (
+    DEFAULT_EXCLUDED_DIRS,
+    DuplicateGroup,
+    DuplicateScanResult,
+    ScanOptions,
+    SearchProgress,
+    parse_exclude_dirs,
+    parse_extensions,
+)
 from ...core.trash import move_to_trash
 from ..theme import monospace_font
 from ..workers import DuplicateWorker, start_worker
@@ -104,6 +112,20 @@ class DuplicatesTab(QWidget):
         opts_row.addWidget(self.cancel_btn)
         root.addLayout(opts_row)
 
+        # Exclusion presets row
+        excl_row = QHBoxLayout()
+        self.skip_dev_cb = QCheckBox()
+        self.skip_dev_cb.setChecked(True)
+        self.skip_dev_cb.toggled.connect(lambda on: self.exclude_input.setEnabled(on))
+        excl_row.addWidget(self.skip_dev_cb)
+
+        self.exclude_label = QLabel()
+        excl_row.addWidget(self.exclude_label)
+        self.exclude_input = QLineEdit(", ".join(DEFAULT_EXCLUDED_DIRS))
+        self.exclude_input.setFont(monospace_font(9))
+        excl_row.addWidget(self.exclude_input, 1)
+        root.addLayout(excl_row)
+
         # Progress
         self.progress_bar = QProgressBar()
         self.progress_bar.setVisible(False)
@@ -160,6 +182,9 @@ class DuplicatesTab(QWidget):
         self.empty_cb.setText(tr("dup.include_empty"))
         self.ext_label.setText(tr("common.extensions"))
         self.ext_input.setPlaceholderText(tr("dup.ext_placeholder"))
+        self.skip_dev_cb.setText(tr("common.skip_dev_dirs"))
+        self.exclude_label.setText(tr("common.exclude_dirs"))
+        self.exclude_input.setPlaceholderText(tr("common.exclude_placeholder"))
         self.scan_btn.setText(tr("dup.start"))
         self.cancel_btn.setText(tr("common.cancel"))
         if not self._groups and self._worker is None:
@@ -199,6 +224,7 @@ class DuplicatesTab(QWidget):
             recursive=self.recursive_cb.isChecked(),
             include_hidden=self.hidden_cb.isChecked(),
             extensions=parse_extensions(self.ext_input.text()),
+            exclude_dirs=parse_exclude_dirs(self.exclude_input.text()) if self.skip_dev_cb.isChecked() else (),
             min_size=0 if self.empty_cb.isChecked() else 1,
         )
 

@@ -1,13 +1,14 @@
-"""Directory scanning for target-hash matching and 3-stage duplicate detection."""
+"""Directory scanning for target-hash matching, 3-stage duplicate detection, and parallel hashing."""
 
 from __future__ import annotations
 
 import os
 import threading
 from collections import defaultdict
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, TypeVar
 
 from .hasher import (
     CancelledError,
@@ -15,11 +16,27 @@ from .hasher import (
     compute_file_hashes,
     compute_partial_hash,
     infer_algorithms_for_hash,
-    normalize_hash,
 )
 
 # Virtual Linux pseudo-filesystems that should not be descended when scanning '/'
 _VIRTUAL_LINUX_ROOTS = {"/proc", "/sys", "/dev", "/run"}
+
+DEFAULT_EXCLUDED_DIRS: tuple[str, ...] = (
+    "node_modules",
+    ".git",
+    ".venv",
+    "__pycache__",
+    "build",
+    "dist",
+    "target",
+)
+
+_T = TypeVar("_T")
+
+
+def default_worker_count() -> int:
+    """Return a balanced thread pool size for concurrent file I/O and C-released hashing."""
+    return min(8, max(2, os.cpu_count() or 4))
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,9 +47,11 @@ class ScanOptions:
     include_hidden: bool = False
     follow_symlinks: bool = False
     extensions: tuple[str, ...] = ()
+    exclude_dirs: tuple[str, ...] = ()
     min_size: int = 0
     max_size: int | None = None
     skip_virtual_linux_fs: bool = True
+    max_workers: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +122,16 @@ def parse_extensions(raw: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(parts))
 
 
+def parse_exclude_dirs(raw: str) -> tuple[str, ...]:
+    """Normalize comma/semicolon separated directory names to exclude."""
+    parts: list[str] = []
+    for token in raw.replace(";", ",").split(","):
+        cleaned = token.strip().strip("/\\")
+        if cleaned:
+            parts.append(cleaned)
+    return tuple(dict.fromkeys(parts))
+
+
 def _matches_extension(name: str, extensions: tuple[str, ...]) -> bool:
     if not extensions:
         return True
@@ -118,6 +147,7 @@ def _iter_files(
 ) -> Iterable[tuple[Path, int]]:
     """Fast iterative directory traversal using os.scandir with symlink-cycle protection."""
     root_resolved = str(root.resolve())
+    excluded_names = set(options.exclude_dirs)
     stack: list[Path] = [root]
     visited_dirs: set[tuple[int, int]] = set()
     try:
@@ -147,7 +177,7 @@ def _iter_files(
                             continue
 
                         if entry.is_dir(follow_symlinks=options.follow_symlinks):
-                            if not options.recursive:
+                            if not options.recursive or name in excluded_names:
                                 continue
                             entry_path = Path(entry.path)
                             if (
@@ -185,6 +215,68 @@ def _iter_files(
             errors.append(f"{current_dir}: {exc}")
 
 
+def _run_parallel_files(
+    items: list[tuple[Path, int]],
+    worker_fn: Callable[[Path, int], _T],
+    stage_name: str,
+    max_workers: int | None,
+    errors: list[str],
+    cancel_event: threading.Event | None = None,
+    progress_callback: Callable[[SearchProgress], None] | None = None,
+    on_result: Callable[[Path, int, _T], None] | None = None,
+) -> int:
+    """Process file items concurrently while delivering callbacks on the caller thread."""
+    total = len(items)
+    if total == 0:
+        return 0
+
+    workers = max_workers if max_workers is not None else default_worker_count()
+    workers = max(1, min(workers, total))
+    bytes_processed = 0
+    completed_count = 0
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending = {
+            pool.submit(worker_fn, file_path, size): (file_path, size)
+            for file_path, size in items
+        }
+
+        while pending:
+            if cancel_event is not None and cancel_event.is_set():
+                for fut in pending:
+                    fut.cancel()
+                raise CancelledError("Operation cancelled")
+
+            done, _ = wait(pending.keys(), timeout=0.1, return_when=FIRST_COMPLETED)
+            for fut in done:
+                file_path, size = pending.pop(fut)
+                completed_count += 1
+                try:
+                    res = fut.result()
+                    bytes_processed += size
+                    if on_result is not None:
+                        on_result(file_path, size, res)
+                except CancelledError:
+                    for rem in pending:
+                        rem.cancel()
+                    raise
+                except (OSError, PermissionError) as exc:
+                    errors.append(f"{file_path}: {exc}")
+
+                if progress_callback is not None:
+                    progress_callback(
+                        SearchProgress(
+                            stage_name,
+                            completed_count,
+                            total,
+                            bytes_processed,
+                            str(file_path),
+                        )
+                    )
+
+    return bytes_processed
+
+
 def resolve_target_hashes(
     raw_targets: Iterable[str],
     algorithm: str = "Auto",
@@ -194,6 +286,8 @@ def resolve_target_hashes(
 
     Returns (algo_to_digests, invalid_targets).
     """
+    from .hasher import normalize_hash
+
     algo_map: dict[str, set[str]] = defaultdict(set)
     invalid: list[str] = []
 
@@ -225,7 +319,7 @@ def find_files_by_hash(
     progress_callback: Callable[[SearchProgress], None] | None = None,
     hit_callback: Callable[[FileHashHit], None] | None = None,
 ) -> SearchResult:
-    """Scan a directory and return all files matching any target hash."""
+    """Scan a directory in parallel and return all files matching any target hash."""
     opts = options or ScanOptions()
     root_path = Path(root)
     if not root_path.is_dir():
@@ -243,51 +337,43 @@ def find_files_by_hash(
     algorithms_to_compute = tuple(algo_map.keys())
     errors: list[str] = []
 
-    # Collect matching files first so we can report accurate total_files progress
     if progress_callback is not None:
         progress_callback(SearchProgress("Indexing directory...", 0, 0, 0, str(root_path)))
 
     candidates = list(_iter_files(root_path, opts, errors, cancel_event=cancel_event))
-    total_files = len(candidates)
-
     hits: list[FileHashHit] = []
-    bytes_scanned = 0
 
-    for idx, (file_path, size) in enumerate(candidates, start=1):
-        if cancel_event is not None and cancel_event.is_set():
-            raise CancelledError("Search cancelled")
+    def _collect_hit(file_path: Path, size: int, digests: dict[str, str]) -> None:
+        for algo, digest in digests.items():
+            if digest in algo_map[algo]:
+                hit = FileHashHit(
+                    path=file_path,
+                    size=size,
+                    algorithm=algo,
+                    digest=digest,
+                )
+                hits.append(hit)
+                if hit_callback is not None:
+                    hit_callback(hit)
 
-        if progress_callback is not None:
-            progress_callback(
-                SearchProgress("Hashing files...", idx, total_files, bytes_scanned, str(file_path))
-            )
-
-        try:
-            digests = compute_file_hashes(
-                file_path,
-                algorithms=algorithms_to_compute,
-                cancel_event=cancel_event,
-            )
-            bytes_scanned += size
-            for algo, digest in digests.items():
-                if digest in algo_map[algo]:
-                    hit = FileHashHit(
-                        path=file_path,
-                        size=size,
-                        algorithm=algo,
-                        digest=digest,
-                    )
-                    hits.append(hit)
-                    if hit_callback is not None:
-                        hit_callback(hit)
-        except CancelledError:
-            raise
-        except (OSError, PermissionError) as exc:
-            errors.append(f"{file_path}: {exc}")
+    bytes_scanned = _run_parallel_files(
+        items=candidates,
+        worker_fn=lambda fp, _sz: compute_file_hashes(
+            fp,
+            algorithms=algorithms_to_compute,
+            cancel_event=cancel_event,
+        ),
+        stage_name="Hashing files...",
+        max_workers=opts.max_workers,
+        errors=errors,
+        cancel_event=cancel_event,
+        progress_callback=progress_callback,
+        on_result=_collect_hit,
+    )
 
     return SearchResult(
         hits=hits,
-        files_scanned=total_files,
+        files_scanned=len(candidates),
         bytes_scanned=bytes_scanned,
         errors=errors,
     )
@@ -302,7 +388,7 @@ def find_duplicates(
     progress_callback: Callable[[SearchProgress], None] | None = None,
 ) -> DuplicateScanResult:
     """
-    Find duplicate files using a fast 3-stage pipeline:
+    Find duplicate files using a parallel 3-stage pipeline:
     1. Group by exact file size
     2. Group same-size candidates by partial hash (head + tail)
     3. Verify partial-hash collisions with full cryptographic hash
@@ -314,9 +400,11 @@ def find_duplicates(
             include_hidden=opts.include_hidden,
             follow_symlinks=opts.follow_symlinks,
             extensions=opts.extensions,
+            exclude_dirs=opts.exclude_dirs,
             min_size=1,
             max_size=opts.max_size,
             skip_virtual_linux_fs=opts.skip_virtual_linux_fs,
+            max_workers=opts.max_workers,
         )
 
     root_path = Path(root)
@@ -337,68 +425,49 @@ def find_duplicates(
                 SearchProgress("Stage 1/3: Indexing files...", total_files, 0, 0, str(file_path))
             )
 
-    same_size_candidates: list[tuple[int, Path]] = [
-        (size, path)
+    same_size_candidates: list[tuple[Path, int]] = [
+        (path, size)
         for size, paths in size_buckets.items()
         if len(paths) > 1
         for path in paths
     ]
 
-    # Stage 2: Partial hashing
+    # Stage 2: Parallel partial hashing
     partial_buckets: dict[tuple[int, str], list[Path]] = defaultdict(list)
-    stage2_total = len(same_size_candidates)
-    for idx, (size, path) in enumerate(same_size_candidates, start=1):
-        if cancel_event is not None and cancel_event.is_set():
-            raise CancelledError("Duplicate scan cancelled")
-        if progress_callback is not None:
-            progress_callback(
-                SearchProgress("Stage 2/3: Quick partial hash...", idx, stage2_total, 0, str(path))
-            )
-        try:
-            partial = compute_partial_hash(path, cancel_event=cancel_event)
-            partial_buckets[(size, partial)].append(path)
-        except CancelledError:
-            raise
-        except (OSError, PermissionError) as exc:
-            errors.append(f"{path}: {exc}")
+    _run_parallel_files(
+        items=same_size_candidates,
+        worker_fn=lambda fp, _sz: compute_partial_hash(fp, cancel_event=cancel_event),
+        stage_name="Stage 2/3: Quick partial hash...",
+        max_workers=opts.max_workers,
+        errors=errors,
+        cancel_event=cancel_event,
+        progress_callback=progress_callback,
+        on_result=lambda fp, sz, partial: partial_buckets[(sz, partial)].append(fp),
+    )
 
-    full_candidates: list[tuple[int, Path]] = [
-        (size, path)
+    full_candidates: list[tuple[Path, int]] = [
+        (path, size)
         for (size, _), paths in partial_buckets.items()
         if len(paths) > 1
         for path in paths
     ]
 
-    # Stage 3: Full hash confirmation
+    # Stage 3: Parallel full hash confirmation
     full_buckets: dict[tuple[int, str], list[Path]] = defaultdict(list)
-    stage3_total = len(full_candidates)
-    bytes_processed = 0
-
-    for idx, (size, path) in enumerate(full_candidates, start=1):
-        if cancel_event is not None and cancel_event.is_set():
-            raise CancelledError("Duplicate scan cancelled")
-        if progress_callback is not None:
-            progress_callback(
-                SearchProgress(
-                    f"Stage 3/3: Full {algorithm} verification...",
-                    idx,
-                    stage3_total,
-                    bytes_processed,
-                    str(path),
-                )
-            )
-        try:
-            digest = compute_file_hashes(
-                path,
-                algorithms=(algorithm,),
-                cancel_event=cancel_event,
-            )[algorithm]
-            bytes_processed += size
-            full_buckets[(size, digest)].append(path)
-        except CancelledError:
-            raise
-        except (OSError, PermissionError) as exc:
-            errors.append(f"{path}: {exc}")
+    _run_parallel_files(
+        items=full_candidates,
+        worker_fn=lambda fp, _sz: compute_file_hashes(
+            fp,
+            algorithms=(algorithm,),
+            cancel_event=cancel_event,
+        )[algorithm],
+        stage_name=f"Stage 3/3: Full {algorithm} verification...",
+        max_workers=opts.max_workers,
+        errors=errors,
+        cancel_event=cancel_event,
+        progress_callback=progress_callback,
+        on_result=lambda fp, sz, digest: full_buckets[(sz, digest)].append(fp),
+    )
 
     groups = [
         DuplicateGroup(
@@ -426,6 +495,7 @@ def hash_folder_manifest(
     algorithm: str = "SHA-256",
     recursive: bool = True,
     include_hidden: bool = False,
+    exclude_dirs: tuple[str, ...] = (),
     cancel_event: threading.Event | None = None,
     progress_callback: Callable[[SearchProgress], None] | None = None,
 ) -> tuple[list[tuple[str, str]], list[str]]:
@@ -434,33 +504,34 @@ def hash_folder_manifest(
     if not root_path.is_dir():
         raise NotADirectoryError(f"Directory does not exist: {root_path}")
 
-    opts = ScanOptions(recursive=recursive, include_hidden=include_hidden)
+    opts = ScanOptions(
+        recursive=recursive,
+        include_hidden=include_hidden,
+        exclude_dirs=exclude_dirs,
+    )
     errors: list[str] = []
     candidates = sorted(
         _iter_files(root_path, opts, errors, cancel_event=cancel_event),
         key=lambda item: item[0].relative_to(root_path).as_posix(),
     )
-    total = len(candidates)
-    entries: list[tuple[str, str]] = []
-    bytes_processed = 0
+    entries_map: dict[str, str] = {}
 
-    for idx, (file_path, size) in enumerate(candidates, start=1):
-        if cancel_event is not None and cancel_event.is_set():
-            raise CancelledError("Folder hashing cancelled")
-        rel = file_path.relative_to(root_path).as_posix()
-        if progress_callback is not None:
-            progress_callback(SearchProgress("Hashing folder...", idx, total, bytes_processed, rel))
-        try:
-            digest = compute_file_hashes(
-                file_path,
-                algorithms=(algorithm,),
-                cancel_event=cancel_event,
-            )[algorithm]
-            bytes_processed += size
-            entries.append((rel, digest))
-        except CancelledError:
-            raise
-        except (OSError, PermissionError) as exc:
-            errors.append(f"{rel}: {exc}")
+    _run_parallel_files(
+        items=candidates,
+        worker_fn=lambda fp, _sz: compute_file_hashes(
+            fp,
+            algorithms=(algorithm,),
+            cancel_event=cancel_event,
+        )[algorithm],
+        stage_name="Hashing folder...",
+        max_workers=opts.max_workers,
+        errors=errors,
+        cancel_event=cancel_event,
+        progress_callback=progress_callback,
+        on_result=lambda fp, _sz, digest: entries_map.__setitem__(
+            fp.relative_to(root_path).as_posix(), digest
+        ),
+    )
 
+    entries = sorted(entries_map.items(), key=lambda item: item[0])
     return entries, errors

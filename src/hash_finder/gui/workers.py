@@ -94,11 +94,12 @@ class FolderHashWorker(BaseWorker):
 
     progress = Signal(object)  # SearchProgress
 
-    def __init__(self, root: Path, algorithm: str = "SHA-256", recursive: bool = True) -> None:
+    def __init__(self, root: Path, algorithm: str = "SHA-256", recursive: bool = True, exclude_dirs: tuple[str, ...] = ()) -> None:
         super().__init__()
         self.root = root
         self.algorithm = algorithm
         self.recursive = recursive
+        self.exclude_dirs = exclude_dirs
 
     def run(self) -> None:
         try:
@@ -106,6 +107,7 @@ class FolderHashWorker(BaseWorker):
                 root=self.root,
                 algorithm=self.algorithm,
                 recursive=self.recursive,
+                exclude_dirs=self.exclude_dirs,
                 cancel_event=self.cancel_event,
                 progress_callback=lambda snap: self.progress.emit(snap),
             )

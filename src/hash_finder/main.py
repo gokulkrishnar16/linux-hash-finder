@@ -1,4 +1,4 @@
-"""Application entry point for Linux Hash Finder."""
+"""Application entry point for Linux Hash Finder (GUI + Headless CLI)."""
 
 from __future__ import annotations
 
@@ -6,24 +6,24 @@ import argparse
 import sys
 from pathlib import Path
 
-from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QApplication
-
 from . import __app_name__, __version__
+from .cli import CLI_SUBCOMMANDS, run_cli
 from .core.i18n import SUPPORTED_LANGUAGES
-from .gui.main_window import MainWindow
-from .gui.theme import APP_STYLESHEET
 
 
-def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def _parse_gui_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="hash-finder",
-        description="Linux GUI utility for file hashing, target-hash search, duplicate detection, and hash identification.",
+        description=(
+            "Cross-platform GUI & headless CLI for file hashing, target-hash search, "
+            "duplicate detection, manifest/GPG verification, and hash identification. "
+            "CLI subcommands: hash, search, duplicates, verify, identify, gpg."
+        ),
     )
     parser.add_argument(
         "path",
         nargs="?",
-        help="Optional file or directory to load on startup",
+        help="Optional file or directory to load in the GUI on startup",
     )
     parser.add_argument(
         "--lang",
@@ -40,7 +40,20 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parse_args(argv)
+    effective_argv = sys.argv[1:] if argv is None else list(argv)
+
+    # Dispatch headless CLI subcommands without importing PySide6
+    if effective_argv and effective_argv[0] in CLI_SUBCOMMANDS:
+        return run_cli(effective_argv)
+
+    args = _parse_gui_args(effective_argv)
+
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication
+
+    from .gui.main_window import MainWindow
+    from .gui.theme import APP_STYLESHEET
+
     app = QApplication(sys.argv if argv is None else ["hash-finder", *argv])
     app.setApplicationName(__app_name__)
     app.setApplicationVersion(__version__)
