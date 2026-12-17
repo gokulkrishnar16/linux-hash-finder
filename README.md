@@ -4,7 +4,7 @@
 
 # Linux Hash Finder
 
-**Cross-platform PySide6 integrity, duplicate detection, and hash analysis suite for Linux and Windows.**
+**Cross-platform PySide6 & headless CLI integrity, duplicate detection, and hash audit suite for Linux and Windows.**
 
 [![CI](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/ci.yml)
 [![Release](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/release.yml/badge.svg)](https://github.com/gokulkrishnar16/linux-hash-finder/actions/workflows/release.yml)
@@ -79,6 +79,9 @@ No Python setup required. Grab standalone executables from **[GitHub Releases](h
 | **Linux (Portable AppImage)** | `hash-finder-linux-x86_64.AppImage` | Portable single-file AppImage (`chmod +x` and run on any distro) |
 | **Linux (Tarball)** | `hash-finder-linux-x86_64.tar.gz` | Standalone binary + `.desktop` file + SVG icon |
 | **Verification** | `SHA256SUMS.txt` | Verify downloaded binaries before running |
+
+> [!TIP]
+> **Quick Linux Run:** For Debian/Ubuntu/Kali, install with `sudo apt install ./linux-hash-finder_*_amd64.deb` then run `hash-finder`. For any Linux distro without installing, run `chmod +x hash-finder-linux-x86_64.AppImage && ./hash-finder-linux-x86_64.AppImage`.
 
 <details>
 <summary><strong>Windows SmartScreen, Smart App Control & Code Signing Guide</strong></summary>
@@ -223,7 +226,7 @@ QT_QPA_PLATFORM=offscreen pytest -v
 ```powershell
 # Windows
 $env:QT_QPA_PLATFORM = "offscreen"
-.\.venv\Scripts\pytest.exe -v
+.\.venv\Scripts\python.exe -m pytest -v
 ```
 
 <details>
