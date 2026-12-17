@@ -31,7 +31,17 @@ from .scanner import (
     parse_extensions,
 )
 from .trash import move_to_trash
-from .updater import UpdateInfo, check_for_updates, is_newer_version, parse_version
+from .updater import (
+    UpdateApplyResult,
+    UpdateInfo,
+    apply_in_app_update,
+    check_for_updates,
+    detect_install_mode,
+    download_and_verify_asset,
+    extract_linux_binary_from_tar_gz,
+    is_newer_version,
+    parse_version,
+)
 from .wordlist import WordlistResult, lookup_wordlist
 
 __all__ = [
@@ -46,14 +56,19 @@ __all__ = [
     "ManifestVerificationEntry",
     "ScanOptions",
     "SearchProgress",
+    "UpdateApplyResult",
     "UpdateInfo",
     "WordlistResult",
+    "apply_in_app_update",
     "check_for_updates",
     "compute_file_hashes",
     "compute_file_hmacs",
     "compute_partial_hash",
     "compute_text_hashes",
     "compute_text_hmacs",
+    "detect_install_mode",
+    "download_and_verify_asset",
+    "extract_linux_binary_from_tar_gz",
     "find_duplicates",
     "find_files_by_hash",
     "hash_folder_manifest",

@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QCloseEvent, QDesktopServices
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
+    QProgressBar,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -25,7 +27,7 @@ from PySide6.QtWidgets import (
 from .. import __app_name__, __version__
 from ..core.i18n import SUPPORTED_LANGUAGES, is_rtl, set_language, tr
 from ..core.updater import (
-    RELEASES_PAGE_URL,
+    UpdateApplyResult,
     UpdateInfo,
     load_auto_update_pref,
     save_auto_update_pref,
@@ -34,7 +36,7 @@ from .tabs.calculator_tab import CalculatorTab
 from .tabs.duplicates_tab import DuplicatesTab
 from .tabs.identifier_tab import IdentifierTab
 from .tabs.search_tab import SearchTab
-from .workers import UpdateCheckWorker, start_worker
+from .workers import UpdateCheckWorker, UpdateInstallWorker, start_worker
 
 
 class MainWindow(QMainWindow):
@@ -52,6 +54,8 @@ class MainWindow(QMainWindow):
 
         self._update_thread = None
         self._update_worker = None
+        self._update_install_thread = None
+        self._update_install_worker = None
         self._latest_update_info: UpdateInfo | None = None
         self._manual_update_check = False
 
@@ -150,9 +154,15 @@ class MainWindow(QMainWindow):
         self.update_banner_label.setStyleSheet("color: #00FF9D; font-weight: 700;")
         banner_layout.addWidget(self.update_banner_label, 1)
 
+        self.update_progress_bar = QProgressBar()
+        self.update_progress_bar.setFixedWidth(180)
+        self.update_progress_bar.setTextVisible(False)
+        self.update_progress_bar.setVisible(False)
+        banner_layout.addWidget(self.update_progress_bar)
+
         self.update_download_btn = QPushButton()
         self.update_download_btn.setObjectName("PrimaryButton")
-        self.update_download_btn.clicked.connect(self._open_update_download)
+        self.update_download_btn.clicked.connect(self._start_in_app_update)
         banner_layout.addWidget(self.update_download_btn)
 
         self.update_dismiss_btn = QPushButton()
@@ -226,6 +236,9 @@ class MainWindow(QMainWindow):
             self.update_banner_label.setText(
                 tr("update.available", latest=info.latest_version, current=info.current_version)
             )
+            self.update_download_btn.setVisible(True)
+            self.update_download_btn.setEnabled(True)
+            self.update_progress_bar.setVisible(False)
             self.update_banner.setVisible(True)
             self._set_status(
                 tr("update.available", latest=info.latest_version, current=info.current_version)
@@ -235,14 +248,91 @@ class MainWindow(QMainWindow):
             if manual:
                 self._set_status(tr("update.up_to_date", current=info.current_version))
 
-    def _open_update_download(self) -> None:
-        url = (
-            self._latest_update_info.release_url
-            if self._latest_update_info is not None
-            else RELEASES_PAGE_URL
+    def _start_in_app_update(self) -> None:
+        if self._latest_update_info is None or self._update_install_worker is not None:
+            return
+        self.update_download_btn.setEnabled(False)
+        self.update_dismiss_btn.setEnabled(False)
+        self.check_update_btn.setEnabled(False)
+        self.update_progress_bar.setRange(0, 0)
+        self.update_progress_bar.setVisible(True)
+        self.update_banner_label.setText(tr("update.installing"))
+        self._set_status(tr("update.installing"))
+
+        worker = UpdateInstallWorker(self._latest_update_info)
+        worker.progress.connect(self._on_update_install_progress)
+        self._update_install_thread, self._update_install_worker = start_worker(
+            self,
+            worker,
+            on_finished=self._on_update_install_finished,
+            on_error=self._on_update_install_error,
         )
-        if url.startswith("https://github.com/gokulkrishnar16/linux-hash-finder/"):
-            QDesktopServices.openUrl(QUrl(url))
+
+    def _on_update_install_progress(self, downloaded: int, total: int) -> None:
+        if total > 0:
+            pct = min(100, int((downloaded * 100) / total))
+            self.update_progress_bar.setRange(0, 100)
+            self.update_progress_bar.setValue(pct)
+            msg = tr("update.installing_pct", pct=pct)
+            self.update_banner_label.setText(msg)
+            self._set_status(msg)
+        else:
+            self.update_progress_bar.setRange(0, 0)
+
+    def _on_update_install_finished(self, result: UpdateApplyResult) -> None:
+        self._update_install_worker = None
+        self._update_install_thread = None
+        self.update_progress_bar.setVisible(False)
+        self.check_update_btn.setEnabled(True)
+        self.update_dismiss_btn.setEnabled(True)
+
+        if result.success:
+            self._set_status(result.message)
+            if result.relaunch_required:
+                self.update_banner_label.setText(result.message)
+                QTimer.singleShot(250, self._quit_for_update_restart)
+            else:
+                self.update_banner_label.setText(result.message)
+                self.update_download_btn.setVisible(False)
+                QMessageBox.information(self, tr("app.title"), result.message)
+        else:
+            self.update_download_btn.setEnabled(True)
+            msg = tr("update.install_failed", error=result.message)
+            self._set_status(msg)
+            if self._latest_update_info is not None:
+                self.update_banner_label.setText(
+                    tr(
+                        "update.available",
+                        latest=self._latest_update_info.latest_version,
+                        current=self._latest_update_info.current_version,
+                    )
+                )
+            QMessageBox.warning(self, tr("app.title"), msg)
+
+    def _on_update_install_error(self, message: str) -> None:
+        self._update_install_worker = None
+        self._update_install_thread = None
+        self.update_progress_bar.setVisible(False)
+        self.update_download_btn.setEnabled(True)
+        self.update_dismiss_btn.setEnabled(True)
+        self.check_update_btn.setEnabled(True)
+        msg = tr("update.install_failed", error=message)
+        self._set_status(msg)
+        if self._latest_update_info is not None:
+            self.update_banner_label.setText(
+                tr(
+                    "update.available",
+                    latest=self._latest_update_info.latest_version,
+                    current=self._latest_update_info.current_version,
+                )
+            )
+        QMessageBox.warning(self, tr("app.title"), msg)
+
+    def _quit_for_update_restart(self) -> None:
+        self.close()
+        app = QApplication.instance()
+        if app is not None:
+            app.quit()
 
     def _on_language_changed(self, _index: int) -> None:
         code = self.lang_combo.currentData() or "en"
@@ -310,6 +400,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._update_worker is not None:
             self._update_worker.cancel()
+        if self._update_install_worker is not None:
+            self._update_install_worker.cancel()
         for _, tab in self._tabs:
             stop_fn = getattr(tab, "stop_background_tasks", None)
             if callable(stop_fn):

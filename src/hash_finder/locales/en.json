@@ -104,8 +104,11 @@
   "update.check_btn": "Check Updates",
   "update.checking": "Checking for updates...",
   "update.available": "Update available: v{latest} (current: v{current})",
-  "update.download": "Download",
+  "update.download": "Update Now",
   "update.dismiss": "Dismiss",
   "update.up_to_date": "You are on the latest version (v{current}).",
-  "update.failed": "Update check failed: {error}"
+  "update.failed": "Update check failed: {error}",
+  "update.installing": "Downloading & verifying update...",
+  "update.installing_pct": "Downloading update... {pct}%",
+  "update.install_failed": "Update failed: {error}"
 }

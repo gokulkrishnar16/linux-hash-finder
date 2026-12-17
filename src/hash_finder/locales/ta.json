@@ -104,8 +104,11 @@
   "update.check_btn": "புதுப்பிப்பு சரிபார்",
   "update.checking": "புதுப்பிப்புகளைத் தேடுகிறது...",
   "update.available": "புதிய பதிப்பு உள்ளது: v{latest} (தற்போது: v{current})",
-  "update.download": "பதிவிறக்கு",
+  "update.download": "இப்போது புதுப்பி",
   "update.dismiss": "மறை",
   "update.up_to_date": "நீங்கள் சமீபத்திய பதிப்பில் (v{current}) உள்ளீர்கள்.",
-  "update.failed": "புதுப்பிப்பு சரிபார்ப்பு தோல்வி: {error}"
+  "update.failed": "புதுப்பிப்பு சரிபார்ப்பு தோல்வி: {error}",
+  "update.installing": "புதுப்பிப்பு பதிவிறக்கம் மற்றும் சரிபார்ப்பு...",
+  "update.installing_pct": "புதுப்பிப்பு பதிவிறங்குகிறது... {pct}%",
+  "update.install_failed": "புதுப்பிப்பு தோல்வி: {error}"
 }

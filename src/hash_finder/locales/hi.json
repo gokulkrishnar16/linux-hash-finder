@@ -104,8 +104,11 @@
   "update.check_btn": "अपडेट जाँचें",
   "update.checking": "अपडेट की जाँच हो रही है...",
   "update.available": "नया अपडेट उपलब्ध: v{latest} (वर्तमान: v{current})",
-  "update.download": "डाउनलोड",
+  "update.download": "अभी अपडेट करें",
   "update.dismiss": "बंद करें",
   "update.up_to_date": "आप नवीनतम संस्करण (v{current}) उपयोग कर रहे हैं।",
-  "update.failed": "अपडेट जाँच विफल: {error}"
+  "update.failed": "अपडेट जाँच विफल: {error}",
+  "update.installing": "अपडेट डाउनलोड और सत्यापित हो रहा है...",
+  "update.installing_pct": "अपडेट डाउनलोड हो रहा है... {pct}%",
+  "update.install_failed": "अपडेट विफल रहा: {error}"
 }

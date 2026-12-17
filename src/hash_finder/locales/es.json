@@ -104,8 +104,11 @@
   "update.check_btn": "Comprobar",
   "update.checking": "Buscando actualizaciones...",
   "update.available": "Actualización disponible: v{latest} (actual: v{current})",
-  "update.download": "Descargar",
+  "update.download": "Actualizar ahora",
   "update.dismiss": "Ocultar",
   "update.up_to_date": "Tienes la última versión (v{current}).",
-  "update.failed": "Error al buscar actualizaciones: {error}"
+  "update.failed": "Error al buscar actualizaciones: {error}",
+  "update.installing": "Descargando y verificando actualización...",
+  "update.installing_pct": "Descargando actualización... {pct}%",
+  "update.install_failed": "Error al actualizar: {error}"
 }

@@ -104,8 +104,11 @@
   "update.check_btn": "Vérifier MàJ",
   "update.checking": "Recherche de mises à jour...",
   "update.available": "Mise à jour disponible : v{latest} (actuelle : v{current})",
-  "update.download": "Télécharger",
+  "update.download": "Mettre à jour",
   "update.dismiss": "Fermer",
   "update.up_to_date": "Vous utilisez la dernière version (v{current}).",
-  "update.failed": "Échec de vérification : {error}"
+  "update.failed": "Échec de vérification : {error}",
+  "update.installing": "Téléchargement et vérification...",
+  "update.installing_pct": "Téléchargement de la mise à jour... {pct}%",
+  "update.install_failed": "Échec de mise à jour : {error}"
 }

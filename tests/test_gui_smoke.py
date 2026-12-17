@@ -65,18 +65,22 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     window.apply_language("en")
     assert window.layoutDirection() == Qt.LayoutDirection.LeftToRight
 
-    # Test update notification banner show/hide
+    # Test update notification banner show/hide + in-app progress widgets
     assert window.update_banner.isVisible() is False
+    assert window.update_progress_bar.isVisible() is False
+    assert window.update_download_btn.text() == "Update Now"
     window.show_update_info(
         UpdateInfo(
             update_available=True,
-            current_version="1.2.0",
-            latest_version="1.3.0",
-            release_url="https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v1.3.0",
+            current_version="1.3.0",
+            latest_version="1.4.0",
+            release_url="https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v1.4.0",
         )
     )
     assert window.update_banner.isHidden() is False
-    assert "1.3.0" in window.update_banner_label.text()
+    assert "1.4.0" in window.update_banner_label.text()
+    window._on_update_install_progress(50, 100)
+    assert window.update_progress_bar.value() == 50
     window.update_dismiss_btn.click()
     assert window.update_banner.isHidden() is True
 

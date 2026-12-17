@@ -104,8 +104,11 @@
   "update.check_btn": "فحص التحديثات",
   "update.checking": "جارٍ التحقق من التحديثات...",
   "update.available": "يتوفر تحديث: v{latest} (الحالي: v{current})",
-  "update.download": "تنزيل",
+  "update.download": "التحديث الآن",
   "update.dismiss": "إخفاء",
   "update.up_to_date": "أنت تستخدم أحدث إصدار (v{current}).",
-  "update.failed": "فشل فحص التحديثات: {error}"
+  "update.failed": "فشل فحص التحديثات: {error}",
+  "update.installing": "جارٍ تنزيل التحديث والتحقق منه...",
+  "update.installing_pct": "جارٍ تنزيل التحديث... {pct}%",
+  "update.install_failed": "فشل التحديث: {error}"
 }

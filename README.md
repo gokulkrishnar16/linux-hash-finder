@@ -30,7 +30,7 @@
 **Linux Hash Finder** brings everyday file verification, target-hash directory search, 3-stage duplicate cleanup, and hash type identification into one dark-themed desktop interface built with **Python** and **PySide6**.
 
 > [!NOTE]
-> **Local Processing & Zero Telemetry:** Every hash computation, directory scan, and wordlist lookup runs 100% locally on your machine. When **Auto-check updates** is enabled in the sidebar, the app makes a single read-only GET request to GitHub's public `releases/latest` API (no telemetry or local data sent); uncheck it at any time for strictly offline mode.
+> **Local Processing & Zero Telemetry:** Every hash computation, directory scan, and wordlist lookup runs 100% locally on your machine. When **Auto-check updates** is enabled in the sidebar, the app makes a single read-only GET request to GitHub's public `releases/latest` API (no telemetry or local data sent). Clicking **Update Now** downloads the release asset inside the app, verifies it against `SHA256SUMS.txt`, installs it, and restarts without opening a browser; uncheck it at any time for strictly offline mode.
 
 ---
 
@@ -209,7 +209,7 @@ Switch **Hash Calculator** to `Text Mode`, type `linux` (no trailing newline), a
 
 ## Privacy & Security
 
-- **Local Processing & Zero Telemetry:** File hashing, directory scans, and wordlist lookups never leave your machine. The optional **Auto-check updates** toggle only queries `api.github.com/repos/gokulkrishnar16/linux-hash-finder/releases/latest` (or can be disabled in the sidebar / via `HASH_FINDER_NO_UPDATE_CHECK=1`).
+- **Local Processing & Zero Telemetry:** File hashing, directory scans, and wordlist lookups never leave your machine. The optional **Auto-check updates** toggle only queries `api.github.com/repos/gokulkrishnar16/linux-hash-finder/releases/latest` (or can be disabled in the sidebar / via `HASH_FINDER_NO_UPDATE_CHECK=1`). In-app **Update Now** downloads strictly from official release URLs and verifies `SHA256SUMS.txt` before replacing binaries or updating local installs.
 - **Safe Trash Handling:** Duplicate cleanup always prompts for confirmation and moves files to the OS Trash (`gio trash` / `~/.local/share/Trash`) or Windows Recycle Bin without dereferencing symlinks.
 - **Hardened Exports & Traversal:** CSV exports neutralize formula injection prefixes (`=`, `+`, `-`, `@`), directory scans protect against symlink cycles, and digest verification uses constant-time comparison (`hmac.compare_digest`).
 - **Export Notice:** Saved `.txt`, `.csv`, and `.json` reports contain full local file paths; review them before sharing publicly.

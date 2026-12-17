@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
+import tarfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from hash_finder.core.updater import (
     RELEASES_PAGE_URL,
+    UpdateInfo,
+    apply_in_app_update,
     check_for_updates,
+    download_and_verify_asset,
+    extract_linux_binary_from_tar_gz,
     is_newer_version,
     load_auto_update_pref,
     parse_version,
@@ -71,3 +80,133 @@ def test_auto_update_pref_persistence(tmp_path: Path, monkeypatch) -> None:
     assert load_auto_update_pref(default=True) is False
     save_auto_update_pref(True)
     assert load_auto_update_pref(default=False) is True
+
+
+def test_check_for_updates_filters_trusted_assets() -> None:
+    fake_payload = {
+        "tag_name": "v2.0.0",
+        "html_url": "https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v2.0.0",
+        "assets": [
+            {
+                "name": "SHA256SUMS.txt",
+                "browser_download_url": "https://github.com/gokulkrishnar16/linux-hash-finder/releases/download/v2.0.0/SHA256SUMS.txt",
+            },
+            {
+                "name": "hash-finder-windows-x64.exe",
+                "browser_download_url": "https://evil.example.com/fake.exe",
+            },
+        ],
+    }
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.read.return_value = json.dumps(fake_payload).encode("utf-8")
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    with patch("hash_finder.core.updater.urllib.request.urlopen", return_value=mock_resp):
+        info = check_for_updates("1.4.0")
+
+    assert "SHA256SUMS.txt" in info.assets
+    assert "hash-finder-windows-x64.exe" not in info.assets
+
+
+def test_download_and_verify_asset_valid_and_tampered(tmp_path: Path) -> None:
+    payload = b"binary-update-payload"
+    digest = hashlib.sha256(payload).hexdigest()
+    sums_bytes = f"{digest}  hash-finder-windows-x64.exe\n".encode("utf-8")
+
+    info = UpdateInfo(
+        update_available=True,
+        current_version="1.4.0",
+        latest_version="1.5.0",
+        release_url="https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v1.5.0",
+        assets={
+            "SHA256SUMS.txt": "https://github.com/gokulkrishnar16/linux-hash-finder/releases/download/v1.5.0/SHA256SUMS.txt",
+            "hash-finder-windows-x64.exe": "https://github.com/gokulkrishnar16/linux-hash-finder/releases/download/v1.5.0/hash-finder-windows-x64.exe",
+        },
+    )
+
+    def _fake_urlopen(req, timeout=30.0):
+        resp = MagicMock()
+        resp.status = 200
+        url = req.full_url
+        data = sums_bytes if url.endswith("SHA256SUMS.txt") else payload
+        resp.headers = {"Content-Length": str(len(data))}
+        resp.read = MagicMock(side_effect=[data, b""])
+        resp.__enter__.return_value = resp
+        resp.__exit__.return_value = False
+        return resp
+
+    progress_events: list[tuple[int, int]] = []
+    with patch("hash_finder.core.updater.urllib.request.urlopen", side_effect=_fake_urlopen):
+        downloaded = download_and_verify_asset(
+            info,
+            "hash-finder-windows-x64.exe",
+            tmp_path,
+            progress_callback=lambda d, t: progress_events.append((d, t)),
+        )
+    assert downloaded.exists()
+    assert downloaded.read_bytes() == payload
+    assert progress_events[-1] == (len(payload), len(payload))
+
+    # Tampered digest must raise and delete staged file
+    tampered_dir = tmp_path / "tampered"
+    tampered_dir.mkdir()
+    bad_sums = ("0" * 64 + "  hash-finder-windows-x64.exe\n").encode("utf-8")
+
+    def _fake_tampered_urlopen(req, timeout=30.0):
+        resp = MagicMock()
+        resp.status = 200
+        url = req.full_url
+        data = bad_sums if url.endswith("SHA256SUMS.txt") else payload
+        resp.headers = {"Content-Length": str(len(data))}
+        resp.read = MagicMock(side_effect=[data, b""])
+        resp.__enter__.return_value = resp
+        resp.__exit__.return_value = False
+        return resp
+
+    with patch("hash_finder.core.updater.urllib.request.urlopen", side_effect=_fake_tampered_urlopen):
+        with pytest.raises(ValueError, match="SHA-256 verification failed"):
+            download_and_verify_asset(info, "hash-finder-windows-x64.exe", tampered_dir)
+    assert not (tampered_dir / "hash-finder-windows-x64.exe").exists()
+
+
+def test_extract_linux_binary_from_tar_gz_rejects_traversal(tmp_path: Path) -> None:
+    archive = tmp_path / "release.tar.gz"
+    with tarfile.open(archive, "w:gz") as tf:
+        evil = tarfile.TarInfo("../hash-finder")
+        evil_data = b"evil"
+        evil.size = len(evil_data)
+        tf.addfile(evil, io.BytesIO(evil_data))
+
+        good = tarfile.TarInfo("hash-finder/hash-finder")
+        good_data = b"elf-binary"
+        good.size = len(good_data)
+        tf.addfile(good, io.BytesIO(good_data))
+
+    out = extract_linux_binary_from_tar_gz(archive, tmp_path)
+    assert out == tmp_path / "hash-finder"
+    assert out.read_bytes() == b"elf-binary"
+
+
+def test_apply_in_app_update_git_source_mode(tmp_path: Path) -> None:
+    info = UpdateInfo(
+        update_available=True,
+        current_version="1.4.0",
+        latest_version="1.5.0",
+        release_url="https://github.com/gokulkrishnar16/linux-hash-finder/releases/tag/v1.5.0",
+    )
+    ok_proc = MagicMock(returncode=0, stdout="Already up to date.", stderr="")
+    with (
+        patch("hash_finder.core.updater.detect_install_mode", return_value=("git_source", tmp_path)),
+        patch("hash_finder.core.updater.shutil.which", return_value="git"),
+        patch("hash_finder.core.updater.subprocess.run", return_value=ok_proc) as run_mock,
+        patch("hash_finder.core.updater._spawn_detached") as spawn_mock,
+    ):
+        result = apply_in_app_update(info)
+
+    assert result.success is True
+    assert result.relaunch_required is True
+    assert "1.5.0" in result.message
+    assert run_mock.call_count == 2
+    spawn_mock.assert_called_once()

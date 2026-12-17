@@ -104,8 +104,11 @@
   "update.check_btn": "Updates prüfen",
   "update.checking": "Suche nach Updates...",
   "update.available": "Update verfügbar: v{latest} (aktuell: v{current})",
-  "update.download": "Herunterladen",
+  "update.download": "Jetzt aktualisieren",
   "update.dismiss": "Schließen",
   "update.up_to_date": "Sie nutzen die neueste Version (v{current}).",
-  "update.failed": "Update-Prüfung fehlgeschlagen: {error}"
+  "update.failed": "Update-Prüfung fehlgeschlagen: {error}",
+  "update.installing": "Update wird geladen und geprüft...",
+  "update.installing_pct": "Update wird geladen... {pct}%",
+  "update.install_failed": "Update fehlgeschlagen: {error}"
 }

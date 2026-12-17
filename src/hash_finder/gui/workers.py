@@ -25,7 +25,12 @@ from ..core.scanner import (
     find_files_by_hash,
     hash_folder_manifest,
 )
-from ..core.updater import UpdateInfo, check_for_updates
+from ..core.updater import (
+    UpdateApplyResult,
+    UpdateInfo,
+    apply_in_app_update,
+    check_for_updates,
+)
 from ..core.wordlist import WordlistResult, lookup_wordlist
 
 
@@ -255,6 +260,29 @@ class UpdateCheckWorker(BaseWorker):
         try:
             info: UpdateInfo = check_for_updates(self.current_version)
             self.finished.emit(info)
+        except Exception as exc:
+            self.error.emit(str(exc))
+
+
+class UpdateInstallWorker(BaseWorker):
+    """Downloads, verifies SHA-256, and applies an in-app update."""
+
+    progress = Signal(int, int)
+
+    def __init__(self, info: UpdateInfo) -> None:
+        super().__init__()
+        self.info = info
+
+    def run(self) -> None:
+        try:
+            result: UpdateApplyResult = apply_in_app_update(
+                self.info,
+                cancel_event=self.cancel_event,
+                progress_callback=lambda downloaded, total: self.progress.emit(downloaded, total),
+            )
+            self.finished.emit(result)
+        except CancelledError:
+            self.cancelled.emit()
         except Exception as exc:
             self.error.emit(str(exc))
 
