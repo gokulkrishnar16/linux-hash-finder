@@ -72,17 +72,17 @@
 
 ---
 
-## Pre-Built Downloads
+## Pre-Built Downloads (Latest Release Only)
 
-No Python setup required. Grab standalone executables from **[GitHub Releases](https://github.com/gokulkrishnar16/linux-hash-finder/releases)**:
+No Python setup required. Always download the **[Latest Release](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest)** so you start with the newest features and verified in-app self-updater:
 
-| **Platform** | **Asset** | **Notes** |
+| **Platform** | **Direct Latest Download** | **Notes** |
 | :--- | :--- | :--- |
-| **Windows (x64)** | `hash-finder-windows-x64.exe` | Single-file executable with Windows PE version metadata & SLSA build provenance |
-| **Linux (Debian/Ubuntu/Kali)** | `linux-hash-finder_<ver>_amd64.deb` | Native `.deb` package (`sudo apt install ./linux-hash-finder_*.deb`) |
-| **Linux (Portable AppImage)** | `hash-finder-linux-x86_64.AppImage` | Portable single-file AppImage (`chmod +x` and run on any distro) |
-| **Linux (Tarball)** | `hash-finder-linux-x86_64.tar.gz` | Standalone binary + `.desktop` file + SVG icon |
-| **Verification** | `SHA256SUMS.txt` | Verify downloaded binaries before running |
+| **Windows (x64)** | [`hash-finder-windows-x64.exe`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/hash-finder-windows-x64.exe) | Single-file executable with Windows PE metadata & SLSA provenance |
+| **Linux (Debian/Ubuntu/Kali)** | [`linux-hash-finder_<ver>_amd64.deb`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest) | Native `.deb` package (`sudo apt install ./linux-hash-finder_*.deb`) |
+| **Linux (Portable AppImage)** | [`hash-finder-linux-x86_64.AppImage`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/hash-finder-linux-x86_64.AppImage) | Portable single-file AppImage (`chmod +x` and run on any distro) |
+| **Linux (Tarball)** | [`hash-finder-linux-x86_64.tar.gz`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/hash-finder-linux-x86_64.tar.gz) | Standalone binary + `.desktop` file + SVG icon |
+| **Verification** | [`SHA256SUMS.txt`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/SHA256SUMS.txt) | Verify downloaded binaries before running |
 
 > [!TIP]
 > **Quick Linux Run:** For Debian/Ubuntu/Kali, install with `sudo apt install ./linux-hash-finder_*_amd64.deb` then run `hash-finder`. For any Linux distro without installing, run `chmod +x hash-finder-linux-x86_64.AppImage && ./hash-finder-linux-x86_64.AppImage`.
