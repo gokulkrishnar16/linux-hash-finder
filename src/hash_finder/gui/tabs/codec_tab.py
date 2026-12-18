@@ -65,19 +65,18 @@ class CodecTab(QWidget):
         root.setSpacing(10)
 
         # Header + toolbar controls
-        header = QHBoxLayout()
         self.title_label = QLabel()
         self.title_label.setObjectName("SectionTitle")
-        header.addWidget(self.title_label)
-        header.addStretch()
+        root.addWidget(self.title_label)
 
+        header = QHBoxLayout()
         self.format_label = QLabel()
         header.addWidget(self.format_label)
         self.codec_combo = QComboBox()
         for spec in SUPPORTED_CODECS:
             self.codec_combo.addItem(spec.label, spec.codec_id)
         self.codec_combo.currentIndexChanged.connect(self._on_codec_changed)
-        header.addWidget(self.codec_combo)
+        header.addWidget(self.codec_combo, 1)
 
         self.direction_combo = QComboBox()
         self.direction_combo.addItem("", "encode")

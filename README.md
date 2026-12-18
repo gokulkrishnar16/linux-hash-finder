@@ -44,11 +44,13 @@
 
 </div>
 
-| Hash Calculator & Verifier | Find Files by Target Hash |
+| **Hash Calculator & Verifier** | **Find Files by Target Hash** |
 | :---: | :---: |
 | ![Hash Calculator](docs/screenshots/calculator.png) | ![Find by Hash](docs/screenshots/search.png) |
 | **3-Stage Duplicate Finder** | **Hash Identifier & Wordlist Lookup** |
 | ![Duplicate Finder](docs/screenshots/duplicates.png) | ![Hash Identifier](docs/screenshots/identifier.png) |
+| **Encoder / Decoder (Dark Theme)** | **Daylight Studio (Light Theme)** |
+| ![Encoder Decoder Dark](docs/screenshots/codec.png) | ![Daylight Studio Light](docs/screenshots/light_mode.png) |
 
 ---
 
