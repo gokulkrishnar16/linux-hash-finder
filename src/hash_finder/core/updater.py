@@ -429,6 +429,14 @@ def extract_linux_binary_from_tar_gz(archive_path: Path, dest_dir: Path) -> Path
     raise FileNotFoundError("Could not find hash-finder binary inside release archive")
 
 
+def _powershell_executable() -> str:
+    sys_root = Path(os.environ.get("SystemRoot") or r"C:\Windows")
+    cand = sys_root / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    if cand.is_file():
+        return str(cand)
+    return shutil.which("powershell.exe") or "powershell.exe"
+
+
 def _spawn_detached(cmd: list[str], cwd: Path | None = None) -> None:
     kwargs: dict[str, object] = {
         "cwd": str(cwd) if cwd else None,
@@ -438,9 +446,9 @@ def _spawn_detached(cmd: list[str], cwd: Path | None = None) -> None:
         "stderr": subprocess.DEVNULL,
     }
     if os.name == "nt":
+        # Note: DETACHED_PROCESS causes powershell.exe -File to exit silently without running the script.
         kwargs["creationflags"] = (
             subprocess.CREATE_NEW_PROCESS_GROUP
-            | subprocess.DETACHED_PROCESS
             | getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
         )
     else:
@@ -590,7 +598,7 @@ def apply_in_app_update(
         )
         _spawn_detached(
             [
-                "powershell.exe",
+                _powershell_executable(),
                 "-NoProfile",
                 "-ExecutionPolicy",
                 "Bypass",

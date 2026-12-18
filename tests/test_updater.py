@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -19,6 +20,8 @@ from hash_finder.core.updater import (
     UpdateInfo,
     _build_windows_update_script,
     _clean_child_env,
+    _powershell_executable,
+    _spawn_detached,
     apply_in_app_update,
     check_for_updates,
     download_and_verify_asset,
@@ -286,18 +289,28 @@ def test_clean_child_env_and_windows_ps_retry(tmp_path: Path, monkeypatch) -> No
         target.write_bytes(b"v1.4.0-old-binary")
         script = staging / "apply_update.ps1"
 
-        # Simulate parent child process briefly still running before exiting
-        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.4)"])
+        # Simulate parent process briefly still running, and spawn via real _spawn_detached
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.35)"])
         script.write_text(
             _build_windows_update_script(new_bin, target, staging, sleeper.pid, relaunch=False),
             encoding="utf-8",
         )
-        proc = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
-            capture_output=True,
-            text=True,
-            check=False,
+        _spawn_detached(
+            [
+                _powershell_executable(),
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                str(script),
+            ]
         )
-        assert proc.returncode == 0
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline and target.read_bytes() != b"v1.5.1-new-binary":
+            time.sleep(0.1)
         assert target.read_bytes() == b"v1.5.1-new-binary"
+        while time.monotonic() < deadline and staging.exists():
+            time.sleep(0.1)
         assert not staging.exists()
