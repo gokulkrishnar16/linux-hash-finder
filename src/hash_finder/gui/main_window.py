@@ -33,6 +33,7 @@ from ..core.updater import (
     save_auto_update_pref,
 )
 from .tabs.calculator_tab import CalculatorTab
+from .tabs.codec_tab import CodecTab
 from .tabs.duplicates_tab import DuplicatesTab
 from .tabs.identifier_tab import IdentifierTab
 from .tabs.search_tab import SearchTab
@@ -86,12 +87,15 @@ class MainWindow(QMainWindow):
         self.search_tab = SearchTab(self._set_status)
         self.duplicates_tab = DuplicatesTab(self._set_status)
         self.identifier_tab = IdentifierTab(self._set_status)
+        self.codec_tab = CodecTab(self._set_status)
+        self.codec_tab.send_to_hash_requested.connect(self._send_text_to_calculator)
 
         self._tabs = [
             ("nav.calculator", self.calculator_tab),
             ("nav.search", self.search_tab),
             ("nav.duplicates", self.duplicates_tab),
             ("nav.identifier", self.identifier_tab),
+            ("nav.codec", self.codec_tab),
         ]
 
         self.nav_group = QButtonGroup(self)
@@ -387,6 +391,12 @@ class MainWindow(QMainWindow):
 
     def _set_status(self, message: str) -> None:
         self.statusBar().showMessage(message)
+
+    def _send_text_to_calculator(self, text: str) -> None:
+        self.switch_tab(0)
+        self.calculator_tab.mode_combo.setCurrentIndex(1)
+        self.calculator_tab.text_input.setPlainText(text)
+        self._set_status(tr("codec.sent_to_hash"))
 
     def _apply_initial_path(self, path: Path) -> None:
         if path.is_file():

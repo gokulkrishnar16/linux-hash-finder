@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .core.codec import SUPPORTED_CODECS, decode_to_bytes, encode_bytes, get_codec_spec, transform_text
 from .core.gpg import verify_gpg_signature
 from .core.hasher import (
     SUPPORTED_ALGORITHMS,
@@ -28,7 +29,7 @@ from .core.scanner import (
 from .core.updater import apply_in_app_update, check_for_updates
 
 CLI_SUBCOMMANDS: frozenset[str] = frozenset(
-    {"hash", "search", "duplicates", "verify", "identify", "gpg", "update"}
+    {"hash", "search", "duplicates", "verify", "identify", "gpg", "update", "encode", "decode"}
 )
 
 
@@ -97,6 +98,23 @@ def _build_parser() -> argparse.ArgumentParser:
     p_upd = sub.add_parser("update", help="Check and apply verified updates in-place")
     p_upd.add_argument("--check", action="store_true", help="Only check for a newer release")
     p_upd.add_argument("--json", action="store_true", help="Output JSON")
+
+    codec_choices = [spec.codec_id for spec in SUPPORTED_CODECS]
+
+    # encode <codec>
+    p_enc = sub.add_parser("encode", help="Encode text or a file (base64, hex, base32, url, etc.)")
+    p_enc.add_argument("codec", choices=[s.codec_id for s in SUPPORTED_CODECS if s.supports_encode], help="Encoding format")
+    p_enc.add_argument("--text", default=None, help="UTF-8 text to encode")
+    p_enc.add_argument("--file", default=None, help="Path to file to encode")
+    p_enc.add_argument("--json", action="store_true", help="Output JSON")
+
+    # decode <codec>
+    p_dec = sub.add_parser("decode", help="Decode or inspect encoded text/JWT/Base64/Hex")
+    p_dec.add_argument("codec", choices=codec_choices, help="Decoding format")
+    p_dec.add_argument("--text", default=None, help="Encoded string to decode")
+    p_dec.add_argument("--file", default=None, help="Path to file containing encoded text")
+    p_dec.add_argument("--out", default=None, help="Write decoded raw bytes to file")
+    p_dec.add_argument("--json", action="store_true", help="Output JSON")
 
     return parser
 
@@ -323,5 +341,86 @@ def run_cli(argv: list[str]) -> int:
         else:
             print(upd_res.message)
         return 0 if upd_res.success else 1
+
+    if args.command == "encode":
+        if args.text is not None and args.file is not None:
+            print("Error: specify either --text or --file, not both.", file=sys.stderr)
+            return 2
+        if args.file is not None:
+            src_path = Path(args.file)
+            if not src_path.is_file():
+                print(f"Error: file not found: {src_path}", file=sys.stderr)
+                return 2
+            spec = get_codec_spec(args.codec)
+            try:
+                raw_data = src_path.read_bytes()
+                if spec.supports_bytes:
+                    output_text = encode_bytes(raw_data, args.codec)
+                else:
+                    output_text = transform_text(raw_data.decode("utf-8"), args.codec, "encode").output_text
+            except (OSError, UnicodeDecodeError, ValueError) as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+        elif args.text is not None:
+            try:
+                output_text = transform_text(args.text, args.codec, "encode").output_text
+            except ValueError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+        else:
+            stdin_text = sys.stdin.read()
+            try:
+                output_text = transform_text(stdin_text, args.codec, "encode").output_text
+            except ValueError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+
+        if args.json:
+            print(json.dumps({"codec": args.codec, "direction": "encode", "output": output_text}, indent=2))
+        else:
+            print(output_text)
+        return 0
+
+    if args.command == "decode":
+        if args.text is not None and args.file is not None:
+            print("Error: specify either --text or --file, not both.", file=sys.stderr)
+            return 2
+        if args.file is not None:
+            src_path = Path(args.file)
+            if not src_path.is_file():
+                print(f"Error: file not found: {src_path}", file=sys.stderr)
+                return 2
+            raw_text = src_path.read_text(encoding="utf-8")
+        elif args.text is not None:
+            raw_text = args.text
+        else:
+            raw_text = sys.stdin.read()
+
+        try:
+            spec = get_codec_spec(args.codec)
+            if args.out:
+                out_bytes = decode_to_bytes(raw_text, args.codec) if spec.supports_bytes else transform_text(raw_text, args.codec, "decode").raw_bytes
+                Path(args.out).write_bytes(out_bytes)
+            res = transform_text(raw_text, args.codec, "decode")
+        except (OSError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "codec": args.codec,
+                        "direction": "decode",
+                        "is_binary": res.is_binary,
+                        "byte_length": len(res.raw_bytes),
+                        "output": res.output_text,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(res.output_text)
+        return 0
 
     return 2

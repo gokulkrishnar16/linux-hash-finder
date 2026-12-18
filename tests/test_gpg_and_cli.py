@@ -111,3 +111,12 @@ def test_cli_subcommands_end_to_end(tmp_path: Path, capsys) -> None:
         assert run_cli(["update", "--json"]) == 0
     out_upd_apply = json.loads(capsys.readouterr().out)
     assert out_upd_apply["success"] is True
+
+    # 7. encode / decode --json
+    assert run_cli(["encode", "base64", "--text", "linux", "--json"]) == 0
+    out_enc = json.loads(capsys.readouterr().out)
+    assert out_enc["output"] == "bGludXg="
+
+    assert run_cli(["decode", "base64", "--text", "bGludXg=", "--json"]) == 0
+    out_dec = json.loads(capsys.readouterr().out)
+    assert out_dec["output"] == "linux"

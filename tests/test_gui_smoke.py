@@ -27,8 +27,8 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
     window = MainWindow(initial_path=tmp_path)
 
-    # Switch through all 4 tabs
-    for idx in range(4):
+    # Switch through all 5 tabs
+    for idx in range(5):
         window.switch_tab(idx)
         assert window.stack.currentIndex() == idx
 
@@ -64,6 +64,19 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     assert window.layoutDirection() == Qt.LayoutDirection.RightToLeft
     window.apply_language("en")
     assert window.layoutDirection() == Qt.LayoutDirection.LeftToRight
+
+    # Test Encoder / Decoder tab (Tab 4) + Swap + Send to Hash Calculator
+    window.switch_tab(4)
+    window.codec_tab.input_edit.setPlainText("linux")
+    app.processEvents()
+    assert window.codec_tab.output_edit.toPlainText() == "bGludXg="
+    window.codec_tab.swap_btn.click()
+    app.processEvents()
+    assert window.codec_tab.output_edit.toPlainText() == "linux"
+    window.codec_tab.send_hash_btn.click()
+    app.processEvents()
+    assert window.stack.currentIndex() == 0
+    assert window.calculator_tab.text_input.toPlainText() == "linux"
 
     # Test update notification banner show/hide + in-app progress widgets
     assert window.update_banner.isVisible() is False

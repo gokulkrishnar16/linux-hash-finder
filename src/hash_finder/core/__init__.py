@@ -1,5 +1,15 @@
 """Core hashing, scanning, identification, i18n, and safe-trash modules."""
 
+from .codec import (
+    SUPPORTED_CODECS,
+    CodecResult,
+    CodecSpec,
+    decode_to_bytes,
+    detect_likely_encodings,
+    encode_bytes,
+    get_codec_spec,
+    transform_text,
+)
 from .gpg import GpgVerificationResult, is_gpg_available, parse_gpg_status, verify_gpg_signature
 from .hasher import (
     HMAC_ALGORITHMS,
@@ -45,9 +55,12 @@ from .updater import (
 from .wordlist import WordlistResult, lookup_wordlist
 
 __all__ = [
+    "CodecResult",
+    "CodecSpec",
     "DEFAULT_EXCLUDED_DIRS",
     "HMAC_ALGORITHMS",
     "SUPPORTED_ALGORITHMS",
+    "SUPPORTED_CODECS",
     "DuplicateGroup",
     "DuplicateScanResult",
     "FileHashHit",
@@ -66,11 +79,15 @@ __all__ = [
     "compute_partial_hash",
     "compute_text_hashes",
     "compute_text_hmacs",
+    "decode_to_bytes",
     "detect_install_mode",
+    "detect_likely_encodings",
     "download_and_verify_asset",
+    "encode_bytes",
     "extract_linux_binary_from_tar_gz",
     "find_duplicates",
     "find_files_by_hash",
+    "get_codec_spec",
     "hash_folder_manifest",
     "identify_hash",
     "is_gpg_available",
@@ -84,6 +101,7 @@ __all__ = [
     "parse_gpg_status",
     "parse_version",
     "safe_manifest_target",
+    "transform_text",
     "verify_checksum_manifest",
     "verify_gpg_signature",
     "verify_hash",
