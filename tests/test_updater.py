@@ -5,6 +5,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
+import subprocess
+import sys
 import tarfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -14,6 +17,8 @@ import pytest
 from hash_finder.core.updater import (
     RELEASES_PAGE_URL,
     UpdateInfo,
+    _build_windows_update_script,
+    _clean_child_env,
     apply_in_app_update,
     check_for_updates,
     download_and_verify_asset,
@@ -199,7 +204,7 @@ def test_apply_in_app_update_git_source_mode(tmp_path: Path) -> None:
     ok_proc = MagicMock(returncode=0, stdout="Already up to date.", stderr="")
     with (
         patch("hash_finder.core.updater.detect_install_mode", return_value=("git_source", tmp_path)),
-        patch("hash_finder.core.updater.shutil.which", return_value="git"),
+        patch("hash_finder.core.updater._find_git_executable", return_value="git"),
         patch("hash_finder.core.updater.subprocess.run", return_value=ok_proc) as run_mock,
         patch("hash_finder.core.updater._spawn_detached") as spawn_mock,
     ):
@@ -253,3 +258,38 @@ def test_apply_in_app_update_linux_deb_and_uv_fallback(tmp_path: Path) -> None:
     ):
         uv_res = apply_in_app_update(info, relaunch=False)
     assert uv_res.success is True
+
+
+def test_clean_child_env_and_windows_ps_retry(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("_MEIPASS2", "C:/temp/_MEI12345")
+    monkeypatch.setenv("_PYI_ARCHIVE_FILE", "C:/app/old.exe")
+    monkeypatch.setenv("QT_PLUGIN_PATH", "C:/temp/_MEI12345/PySide6/plugins")
+    env = _clean_child_env()
+    assert "_MEIPASS2" not in env
+    assert "_PYI_ARCHIVE_FILE" not in env
+    assert "QT_PLUGIN_PATH" not in env
+
+    if os.name == "nt":
+        staging = tmp_path / "staging"
+        staging.mkdir()
+        new_bin = staging / "new.exe"
+        new_bin.write_bytes(b"v1.5.1-new-binary")
+        target = tmp_path / "app.exe"
+        target.write_bytes(b"v1.4.0-old-binary")
+        script = staging / "apply_update.ps1"
+
+        # Simulate parent child process briefly still running before exiting
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.4)"])
+        script.write_text(
+            _build_windows_update_script(new_bin, target, staging, sleeper.pid, relaunch=False),
+            encoding="utf-8",
+        )
+        proc = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0
+        assert target.read_bytes() == b"v1.5.1-new-binary"
+        assert not staging.exists()

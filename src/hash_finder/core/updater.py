@@ -102,7 +102,7 @@ def save_auto_update_pref(enabled: bool) -> None:
 def check_for_updates(
     current_version: str,
     api_url: str = LATEST_RELEASE_API,
-    timeout: float = 5.0,
+    timeout: float = 8.0,
 ) -> UpdateInfo:
     """Query GitHub Releases API once with zero telemetry and compare versions."""
     if not api_url.startswith("https://api.github.com/"):
@@ -118,6 +118,7 @@ def check_for_updates(
         api_url,
         headers={
             "Accept": "application/vnd.github+json",
+            "Cache-Control": "no-cache",
             "User-Agent": f"linux-hash-finder/{current_version}",
         },
         method="GET",
@@ -170,6 +171,67 @@ def check_for_updates(
         assets=assets,
         error=None,
     )
+
+
+_PYI_ENV_KEYS: tuple[str, ...] = (
+    "_MEIPASS",
+    "_MEIPASS2",
+    "_PYI_ARCHIVE_FILE",
+    "_PYI_APPLICATION_HOME_DIR",
+    "_PYI_PARENT_PROCESS_LEVEL",
+    "_PYI_SPLASH_IPC",
+    "TCL_LIBRARY",
+    "TK_LIBRARY",
+    "QT_PLUGIN_PATH",
+    "QML2_IMPORT_PATH",
+)
+
+
+def _clean_child_env() -> dict[str, str]:
+    env = os.environ.copy()
+    for key in _PYI_ENV_KEYS:
+        env.pop(key, None)
+    return env
+
+
+def _subprocess_flags() -> int:
+    if os.name == "nt":
+        return int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
+    return 0
+
+
+def _find_git_executable() -> str | None:
+    found = shutil.which("git")
+    if found:
+        return found
+    if os.name != "nt":
+        return None
+
+    local_app = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    candidates: list[Path] = [
+        Path(r"C:\Program Files\Git\cmd\git.exe"),
+        Path(r"C:\Program Files (x86)\Git\cmd\git.exe"),
+    ]
+    for pattern in (
+        "GitHubDesktop/app-*/resources/app/git/cmd/git.exe",
+        "Microsoft/WinGet/Packages/Git.MinGit*/cmd/git.exe",
+    ):
+        candidates.extend(sorted(local_app.glob(pattern)))
+
+    for cand in candidates:
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
+def _can_write_dir(folder: Path) -> bool:
+    probe = folder / f".hf-write-probe-{os.getpid()}"
+    try:
+        probe.write_bytes(b"")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
 
 
 def _ps_quote(value: Path | str) -> str:
@@ -226,24 +288,44 @@ def _download_to_file(
         headers={"User-Agent": "linux-hash-finder-updater"},
         method="GET",
     )
-    downloaded = 0
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        if resp.status != 200:
-            raise OSError(f"Download failed with HTTP {resp.status}")
-        total = int(resp.headers.get("Content-Length") or 0)
-        with dest.open("wb") as handle:
-            while True:
-                if cancel_event is not None and cancel_event.is_set():
-                    raise CancelledError("Update download cancelled")
-                chunk = resp.read(64 * 1024)
-                if not chunk:
-                    break
-                downloaded += len(chunk)
-                if downloaded > max_bytes:
-                    raise ValueError("Download exceeded maximum allowed update size")
-                handle.write(chunk)
-                if progress_callback is not None:
-                    progress_callback(downloaded, total)
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        downloaded = 0
+        last_reported = 0
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status != 200:
+                    raise OSError(f"Download failed with HTTP {resp.status}")
+                total = int(resp.headers.get("Content-Length") or 0)
+                with dest.open("wb") as handle:
+                    while True:
+                        if cancel_event is not None and cancel_event.is_set():
+                            raise CancelledError("Update download cancelled")
+                        chunk = resp.read(64 * 1024)
+                        if not chunk:
+                            break
+                        downloaded += len(chunk)
+                        if downloaded > max_bytes:
+                            raise ValueError("Download exceeded maximum allowed update size")
+                        handle.write(chunk)
+                        if progress_callback is not None and (
+                            downloaded - last_reported >= 256 * 1024
+                            or (total > 0 and downloaded >= total)
+                        ):
+                            last_reported = downloaded
+                            progress_callback(downloaded, total)
+            return dest
+        except CancelledError:
+            dest.unlink(missing_ok=True)
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            dest.unlink(missing_ok=True)
+            if attempt == 0 and (cancel_event is None or not cancel_event.is_set()):
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
     return dest
 
 
@@ -317,13 +399,16 @@ def extract_linux_binary_from_tar_gz(archive_path: Path, dest_dir: Path) -> Path
 def _spawn_detached(cmd: list[str], cwd: Path | None = None) -> None:
     kwargs: dict[str, object] = {
         "cwd": str(cwd) if cwd else None,
+        "env": _clean_child_env(),
         "stdin": subprocess.DEVNULL,
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
     }
     if os.name == "nt":
         kwargs["creationflags"] = (
-            subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+            subprocess.CREATE_NEW_PROCESS_GROUP
+            | subprocess.DETACHED_PROCESS
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
         )
     else:
         kwargs["start_new_session"] = True
@@ -378,7 +463,10 @@ def _install_python_editable_or_upgrade(target_path: Path | None, package_spec: 
     else:
         pip_cmd = [sys.executable, "-m", "pip", "install", "--upgrade", str(package_spec)]
 
-    pip_proc = subprocess.run(pip_cmd, capture_output=True, text=True, check=False)
+    flags = _subprocess_flags()
+    pip_proc = subprocess.run(
+        pip_cmd, capture_output=True, text=True, check=False, creationflags=flags
+    )
     if pip_proc.returncode == 0:
         return
 
@@ -388,12 +476,55 @@ def _install_python_editable_or_upgrade(target_path: Path | None, package_spec: 
             uv_cmd = [uv_bin, "pip", "install", "--python", sys.executable, "--no-deps", "-e", str(target_path)]
         else:
             uv_cmd = [uv_bin, "pip", "install", "--python", sys.executable, "--upgrade", str(package_spec)]
-        uv_proc = subprocess.run(uv_cmd, capture_output=True, text=True, check=False)
+        uv_proc = subprocess.run(
+            uv_cmd, capture_output=True, text=True, check=False, creationflags=flags
+        )
         if uv_proc.returncode == 0:
             return
+        if target_path is not None:
+            # Editable checkout already pulls live source via .pth; only fail if unusable.
+            if (target_path / "src" / "hash_finder").is_dir():
+                return
         raise RuntimeError(uv_proc.stderr.strip() or pip_proc.stderr.strip() or "Package update failed")
 
+    if target_path is not None and (target_path / "src" / "hash_finder").is_dir():
+        return
     raise RuntimeError(pip_proc.stderr.strip() or "pip update failed")
+
+
+def _build_windows_update_script(
+    new_exe: Path,
+    target_path: Path,
+    staging_dir: Path,
+    wait_pid: int,
+    relaunch: bool,
+) -> str:
+    clear_env_lines = "\n".join(
+        f"[Environment]::SetEnvironmentVariable('{key}', $null, 'Process')"
+        for key in _PYI_ENV_KEYS
+    )
+    relaunch_block = (
+        f"    Start-Process -FilePath '{_ps_quote(target_path)}'\n" if relaunch else ""
+    )
+    return (
+        f"Wait-Process -Id {int(wait_pid)} -Timeout 10 -ErrorAction SilentlyContinue\n"
+        f"{clear_env_lines}\n"
+        "$replaced = $false\n"
+        "for ($i = 0; $i -lt 40; $i++) {\n"
+        "    try {\n"
+        f"        Move-Item -LiteralPath '{_ps_quote(new_exe)}' -Destination '{_ps_quote(target_path)}' -Force -ErrorAction Stop\n"
+        "        $replaced = $true\n"
+        "        break\n"
+        "    } catch {\n"
+        "        Start-Sleep -Milliseconds 250\n"
+        "    }\n"
+        "}\n"
+        "if ($replaced) {\n"
+        f"    Unblock-File -LiteralPath '{_ps_quote(target_path)}' -ErrorAction SilentlyContinue\n"
+        f"{relaunch_block}"
+        f"    Remove-Item -LiteralPath '{_ps_quote(staging_dir)}' -Recurse -Force -ErrorAction SilentlyContinue\n"
+        "}\n"
+    )
 
 
 def apply_in_app_update(
@@ -410,7 +541,7 @@ def apply_in_app_update(
     staging_dir = Path(tempfile.mkdtemp(prefix="hash-finder-update-"))
 
     if mode == "windows_exe":
-        if not os.access(target_path.parent, os.W_OK):
+        if not _can_write_dir(target_path.parent):
             raise PermissionError(f"Folder is not writable: {target_path.parent}")
         new_exe = download_and_verify_asset(
             info,
@@ -420,17 +551,8 @@ def apply_in_app_update(
             progress_callback=progress_callback,
         )
         helper = staging_dir / "apply_update.ps1"
-        relaunch_line = (
-            f"Start-Process -FilePath '{_ps_quote(target_path)}'\n" if relaunch else ""
-        )
         helper.write_text(
-            (
-                f"Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue\n"
-                "Start-Sleep -Milliseconds 300\n"
-                f"Move-Item -LiteralPath '{_ps_quote(new_exe)}' -Destination '{_ps_quote(target_path)}' -Force\n"
-                f"{relaunch_line}"
-                f"Remove-Item -LiteralPath '{_ps_quote(staging_dir)}' -Recurse -Force -ErrorAction SilentlyContinue\n"
-            ),
+            _build_windows_update_script(new_exe, target_path, staging_dir, os.getpid(), relaunch),
             encoding="utf-8",
         )
         _spawn_detached(
@@ -518,7 +640,7 @@ def apply_in_app_update(
 
     if mode == "git_source":
         shutil.rmtree(staging_dir, ignore_errors=True)
-        git_bin = shutil.which("git")
+        git_bin = _find_git_executable()
         if not git_bin:
             raise RuntimeError("git executable not found to pull latest update")
         pull = subprocess.run(
@@ -526,6 +648,7 @@ def apply_in_app_update(
             capture_output=True,
             text=True,
             check=False,
+            creationflags=_subprocess_flags(),
         )
         if pull.returncode != 0:
             raise RuntimeError(pull.stderr.strip() or pull.stdout.strip() or "git pull failed")
