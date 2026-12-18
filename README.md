@@ -65,6 +65,7 @@
 ### Supported Algorithms & Languages
 
 - **Algorithms:** `MD5` · `SHA-1` · `SHA-224` · `SHA-256` · `SHA-384` · `SHA-512` · `SHA3-256` · `SHA3-512` · `BLAKE2b` · `BLAKE2s` · `CRC32` · `HMAC-*` · `NTLM` *(wordlist mode)*
+- **Themes (Live Sidebar Switcher):** `System (Device)` auto-sync, `Dark`, and `Light` studio palettes
 - **Languages (Live Sidebar Switcher):** English (`en`), Español (`es`), Français (`fr`), Deutsch (`de`), हिन्दी (`hi`), தமிழ் (`ta`), 简体中文 (`zh`), العربية (`ar` with automatic RTL layout)
 
 ---

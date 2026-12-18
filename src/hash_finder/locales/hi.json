@@ -1,7 +1,11 @@
 {
-  "app.title": "HASH FINDER",
+  "app.title": "Hash Finder",
   "app.subtitle": "फ़ाइल अखंडता और हैश ऑडिट सूट",
   "app.ready": "तैयार",
+  "app.theme": "थीम",
+  "theme.system": "सिस्टम (डिवाइस)",
+  "theme.dark": "डार्क",
+  "theme.light": "लाइट",
   "app.language": "भाषा",
   "nav.calculator": "हैश कैलकुलेटर",
   "nav.search": "हैश से खोजें",

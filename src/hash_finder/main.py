@@ -51,14 +51,15 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
 
+    from .core.updater import load_theme_pref
     from .gui.main_window import MainWindow
-    from .gui.theme import APP_STYLESHEET
+    from .gui.theme import apply_app_theme
 
     app = QApplication(sys.argv if argv is None else ["hash-finder", *argv])
     app.setApplicationName(__app_name__)
     app.setApplicationVersion(__version__)
     app.setDesktopFileName("hash-finder")
-    app.setStyleSheet(APP_STYLESHEET)
+    apply_app_theme(load_theme_pref(), app)
 
     icon_candidates = [
         Path(__file__).resolve().parents[2] / "packaging" / "hash-finder.svg",

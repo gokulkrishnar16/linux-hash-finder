@@ -1,7 +1,11 @@
 {
-  "app.title": "HASH FINDER",
+  "app.title": "Hash Finder",
   "app.subtitle": "கோப்பு நம்பகத்தன்மை மற்றும் ஹாஷ் தணிக்கை",
   "app.ready": "தயார்",
+  "app.theme": "தீம்",
+  "theme.system": "கணினி (சாதனம்)",
+  "theme.dark": "இருள்",
+  "theme.light": "வெளிச்சம்",
   "app.language": "மொழி",
   "nav.calculator": "ஹாஷ் கணிப்பான்",
   "nav.search": "ஹாஷ் தேடல்",

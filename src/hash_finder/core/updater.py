@@ -76,27 +76,60 @@ def _prefs_path() -> Path:
     return base / "linux-hash-finder" / "prefs.json"
 
 
-def load_auto_update_pref(default: bool = True) -> bool:
-    """Read the boolean auto_check_updates preference if saved locally."""
+VALID_THEME_MODES: tuple[str, ...] = ("system", "dark", "light")
+
+
+def _load_prefs_dict() -> dict[str, object]:
     path = _prefs_path()
     try:
         if path.is_file():
             data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("auto_check_updates"), bool):
-                return data["auto_check_updates"]
+            if isinstance(data, dict):
+                return data
     except (OSError, ValueError):
         pass
-    return default
+    return {}
 
 
-def save_auto_update_pref(enabled: bool) -> None:
-    """Persist only the boolean auto_check_updates preference."""
+def _save_prefs_dict(data: dict[str, object]) -> None:
     path = _prefs_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"auto_check_updates": bool(enabled)}), encoding="utf-8")
+        path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     except OSError:
         pass
+
+
+def load_auto_update_pref(default: bool = True) -> bool:
+    """Read the boolean auto_check_updates preference if saved locally."""
+    data = _load_prefs_dict()
+    val = data.get("auto_check_updates")
+    return val if isinstance(val, bool) else default
+
+
+def save_auto_update_pref(enabled: bool) -> None:
+    """Persist the boolean auto_check_updates preference cleanly alongside other prefs."""
+    data = _load_prefs_dict()
+    data["auto_check_updates"] = bool(enabled)
+    _save_prefs_dict(data)
+
+
+def load_theme_pref(default: str = "system") -> str:
+    """Read saved theme mode ('system', 'dark', or 'light')."""
+    data = _load_prefs_dict()
+    val = data.get("theme_mode")
+    if isinstance(val, str) and val in VALID_THEME_MODES:
+        return val
+    return default if default in VALID_THEME_MODES else "system"
+
+
+def save_theme_pref(mode: str) -> str:
+    """Persist chosen theme mode ('system', 'dark', or 'light') cleanly."""
+    clean = mode if mode in VALID_THEME_MODES else "system"
+    data = _load_prefs_dict()
+    data["theme_mode"] = clean
+    _save_prefs_dict(data)
+    return clean
 
 
 def check_for_updates(

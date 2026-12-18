@@ -1,7 +1,11 @@
 {
-  "app.title": "HASH FINDER",
+  "app.title": "Hash Finder",
   "app.subtitle": "مجموعة التحقق من السلامة وتدقيق التجزئة",
   "app.ready": "جاهز",
+  "app.theme": "المظهر",
+  "theme.system": "تلقائي (الجهاز)",
+  "theme.dark": "داكن",
+  "theme.light": "فاتح",
   "app.language": "اللغة",
   "nav.calculator": "حاسبة التجزئة",
   "nav.search": "البحث بالتجزئة",

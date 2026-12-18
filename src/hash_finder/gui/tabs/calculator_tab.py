@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent
+from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -41,7 +41,7 @@ from ...core.hasher import (
 )
 from ...core.i18n import tr
 from ...core.scanner import DEFAULT_EXCLUDED_DIRS, SearchProgress
-from ..theme import monospace_font
+from ..theme import monospace_font, set_widget_state, theme_color
 from ..workers import FileHashWorker, FolderHashWorker, ManifestVerifyWorker, start_worker
 
 
@@ -163,7 +163,7 @@ class CalculatorTab(QWidget):
 
         info_col = QVBoxLayout()
         self.file_title_label = QLabel()
-        self.file_title_label.setStyleSheet("font-weight: 600; font-size: 14px;")
+        self.file_title_label.setObjectName("FileTitleLabel")
         self.file_meta_label = QLabel()
         self.file_meta_label.setObjectName("MutedLabel")
         info_col.addWidget(self.file_title_label)
@@ -320,6 +320,7 @@ class CalculatorTab(QWidget):
         verify_layout.addWidget(self.export_btn)
 
         self.verify_badge = QLabel()
+        self.verify_badge.setObjectName("VerifyBadge")
         self.verify_badge.setMinimumWidth(160)
         self.verify_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         verify_layout.addWidget(self.verify_badge)
@@ -577,9 +578,7 @@ class CalculatorTab(QWidget):
         expected = normalize_hash(self.expected_input.text())
         if not expected or not self._current_digests:
             self.verify_badge.setText(tr("common.waiting_input"))
-            self.verify_badge.setStyleSheet(
-                "padding: 6px 10px; border-radius: 6px; background: #21262D; color: #8B949E; font-weight: 700;"
-            )
+            set_widget_state(self.verify_badge, "badgeState", "idle")
             return
 
         matched_algos = [
@@ -589,16 +588,10 @@ class CalculatorTab(QWidget):
         ]
         if matched_algos:
             self.verify_badge.setText(tr("calc.match", algos=", ".join(matched_algos)))
-            self.verify_badge.setStyleSheet(
-                "padding: 6px 10px; border-radius: 6px; background: #0E3A2A; color: #00FF9D; "
-                "border: 1px solid #00FF9D; font-weight: 700;"
-            )
+            set_widget_state(self.verify_badge, "badgeState", "match")
         else:
             self.verify_badge.setText(tr("calc.mismatch"))
-            self.verify_badge.setStyleSheet(
-                "padding: 6px 10px; border-radius: 6px; background: #3D1A1E; color: #FF7B72; "
-                "border: 1px solid #F85149; font-weight: 700;"
-            )
+            set_widget_state(self.verify_badge, "badgeState", "mismatch")
 
     def _load_checksum_file(self) -> None:
         start_dir = str(self._current_file.parent if self._current_file else Path.home())
@@ -751,7 +744,8 @@ class CalculatorTab(QWidget):
 
         for row, (rel_path, digest) in enumerate(entries):
             status_item = QTableWidgetItem("HASHED")
-            status_item.setForeground(QColor("#00FF9D"))
+            status_item.setData(Qt.ItemDataRole.UserRole, "success")
+            status_item.setForeground(theme_color("success"))
             self.batch_table.setItem(row, 0, status_item)
 
             file_item = QTableWidgetItem(rel_path)
@@ -830,14 +824,16 @@ class CalculatorTab(QWidget):
         for row, item in enumerate(results):
             status_item = QTableWidgetItem(item.status)
             if item.status == "MATCH":
-                status_item.setForeground(QColor("#00FF9D"))
+                kind = "success"
                 matched += 1
             elif item.status in ("MISSING", "UNSAFE_PATH"):
-                status_item.setForeground(QColor("#F0883E"))
+                kind = "warning"
                 failed += 1
             else:
-                status_item.setForeground(QColor("#FF7B72"))
+                kind = "error"
                 failed += 1
+            status_item.setData(Qt.ItemDataRole.UserRole, kind)
+            status_item.setForeground(theme_color(kind))
 
             self.batch_table.setItem(row, 0, status_item)
 
@@ -879,6 +875,13 @@ class CalculatorTab(QWidget):
         lines = [f"{digest}  {rel_path}" for rel_path, digest in self._batch_manifest_entries]
         Path(out_path).write_text("\n".join(lines) + "\n", encoding="utf-8")
         self._set_status(f"Saved manifest to {out_path}")
+
+    def apply_theme(self) -> None:
+        for row in range(self.batch_table.rowCount()):
+            item = self.batch_table.item(row, 0)
+            if item is not None:
+                kind = item.data(Qt.ItemDataRole.UserRole) or "success"
+                item.setForeground(theme_color(str(kind)))
 
     def stop_background_tasks(self) -> None:
         self._cancel_active_worker()

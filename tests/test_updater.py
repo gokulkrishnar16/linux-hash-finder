@@ -25,8 +25,10 @@ from hash_finder.core.updater import (
     extract_linux_binary_from_tar_gz,
     is_newer_version,
     load_auto_update_pref,
+    load_theme_pref,
     parse_version,
     save_auto_update_pref,
+    save_theme_pref,
 )
 
 
@@ -81,10 +83,16 @@ def test_auto_update_pref_persistence(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert load_auto_update_pref(default=True) is True
+    assert load_theme_pref(default="system") == "system"
     save_auto_update_pref(False)
+    save_theme_pref("light")
     assert load_auto_update_pref(default=True) is False
+    assert load_theme_pref(default="system") == "light"
     save_auto_update_pref(True)
     assert load_auto_update_pref(default=False) is True
+    assert load_theme_pref(default="system") == "light"
+    assert save_theme_pref("invalid-mode") == "system"
+    assert load_theme_pref() == "system"
 
 
 def test_check_for_updates_filters_trusted_assets() -> None:

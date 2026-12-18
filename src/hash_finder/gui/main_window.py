@@ -30,13 +30,16 @@ from ..core.updater import (
     UpdateApplyResult,
     UpdateInfo,
     load_auto_update_pref,
+    load_theme_pref,
     save_auto_update_pref,
+    save_theme_pref,
 )
 from .tabs.calculator_tab import CalculatorTab
 from .tabs.codec_tab import CodecTab
 from .tabs.duplicates_tab import DuplicatesTab
 from .tabs.identifier_tab import IdentifierTab
 from .tabs.search_tab import SearchTab
+from .theme import THEME_MODES, apply_app_theme
 from .workers import UpdateCheckWorker, UpdateInstallWorker, start_worker
 
 
@@ -59,6 +62,7 @@ class MainWindow(QMainWindow):
         self._update_install_worker = None
         self._latest_update_info: UpdateInfo | None = None
         self._manual_update_check = False
+        self._theme_mode = load_theme_pref(default="system")
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -69,17 +73,28 @@ class MainWindow(QMainWindow):
         # Sidebar
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(235)
+        sidebar.setFixedWidth(242)
         side_layout = QVBoxLayout(sidebar)
         side_layout.setContentsMargins(14, 18, 14, 14)
         side_layout.setSpacing(8)
 
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(10)
+        icon_lbl = QLabel()
+        app_inst = QApplication.instance()
+        if isinstance(app_inst, QApplication) and not app_inst.windowIcon().isNull():
+            icon_lbl.setPixmap(app_inst.windowIcon().pixmap(28, 28))
+            brand_row.addWidget(icon_lbl)
+        brand_col = QVBoxLayout()
+        brand_col.setSpacing(1)
         self.title_label = QLabel()
         self.title_label.setObjectName("AppTitle")
         self.subtitle_label = QLabel()
         self.subtitle_label.setObjectName("AppSubtitle")
-        side_layout.addWidget(self.title_label)
-        side_layout.addWidget(self.subtitle_label)
+        brand_col.addWidget(self.title_label)
+        brand_col.addWidget(self.subtitle_label)
+        brand_row.addLayout(brand_col, 1)
+        side_layout.addLayout(brand_row)
         side_layout.addSpacing(14)
 
         self.stack = QStackedWidget()
@@ -124,6 +139,17 @@ class MainWindow(QMainWindow):
         side_layout.addWidget(self.check_update_btn)
 
         side_layout.addSpacing(4)
+        self.theme_label = QLabel()
+        self.theme_label.setObjectName("AppSubtitle")
+        side_layout.addWidget(self.theme_label)
+
+        self.theme_combo = QComboBox()
+        for mode in THEME_MODES:
+            self.theme_combo.addItem("", mode)
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
+        side_layout.addWidget(self.theme_combo)
+
+        side_layout.addSpacing(4)
         self.lang_label = QLabel()
         self.lang_label.setObjectName("AppSubtitle")
         side_layout.addWidget(self.lang_label)
@@ -146,16 +172,14 @@ class MainWindow(QMainWindow):
         right_layout.setSpacing(0)
 
         self.update_banner = QFrame()
+        self.update_banner.setObjectName("UpdateBanner")
         self.update_banner.setVisible(False)
-        self.update_banner.setStyleSheet(
-            "QFrame { background-color: #0E3A2A; border-bottom: 1px solid #00FF9D; }"
-        )
         banner_layout = QHBoxLayout(self.update_banner)
         banner_layout.setContentsMargins(16, 8, 16, 8)
         banner_layout.setSpacing(10)
 
         self.update_banner_label = QLabel()
-        self.update_banner_label.setStyleSheet("color: #00FF9D; font-weight: 700;")
+        self.update_banner_label.setObjectName("UpdateBannerLabel")
         banner_layout.addWidget(self.update_banner_label, 1)
 
         self.update_progress_bar = QProgressBar()
@@ -180,6 +204,10 @@ class MainWindow(QMainWindow):
         outer.addWidget(right_panel, 1)
 
         self.retranslate_ui()
+        self.apply_theme(self._theme_mode, persist=False)
+        app = QApplication.instance()
+        if app is not None and app.styleHints() is not None:
+            app.styleHints().colorSchemeChanged.connect(self._on_os_color_scheme_changed)
         self.switch_tab(0)
 
         if initial_path is not None:
@@ -338,6 +366,33 @@ class MainWindow(QMainWindow):
         if app is not None:
             app.quit()
 
+    def _on_theme_changed(self, _index: int) -> None:
+        mode = self.theme_combo.currentData() or "system"
+        self.apply_theme(str(mode), persist=True)
+
+    def _on_os_color_scheme_changed(self, _scheme) -> None:
+        if self._theme_mode == "system":
+            self.apply_theme("system", persist=False)
+
+    def apply_theme(self, mode: str, persist: bool = True) -> None:
+        """Apply Light, Dark, or System (Device) theme cleanly across the window."""
+        chosen = mode if mode in THEME_MODES else "system"
+        self._theme_mode = chosen
+        if persist:
+            save_theme_pref(chosen)
+
+        idx = self.theme_combo.findData(chosen)
+        if idx >= 0 and self.theme_combo.currentIndex() != idx:
+            self.theme_combo.blockSignals(True)
+            self.theme_combo.setCurrentIndex(idx)
+            self.theme_combo.blockSignals(False)
+
+        apply_app_theme(chosen)
+        for _key, tab in self._tabs:
+            apply_fn = getattr(tab, "apply_theme", None)
+            if callable(apply_fn):
+                apply_fn()
+
     def _on_language_changed(self, _index: int) -> None:
         code = self.lang_combo.currentData() or "en"
         self.apply_language(str(code))
@@ -376,6 +431,9 @@ class MainWindow(QMainWindow):
                     current=self._latest_update_info.current_version,
                 )
             )
+        self.theme_label.setText(tr("app.theme"))
+        for idx, mode in enumerate(THEME_MODES):
+            self.theme_combo.setItemText(idx, tr(f"theme.{mode}"))
         self.lang_label.setText(tr("app.language"))
         for idx, (key, tab) in enumerate(self._tabs):
             self._nav_buttons[idx].setText(tr(key))

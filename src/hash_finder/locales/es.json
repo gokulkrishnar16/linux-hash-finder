@@ -1,7 +1,11 @@
 {
-  "app.title": "HASH FINDER",
+  "app.title": "Hash Finder",
   "app.subtitle": "Suite de Integridad y Auditoría Hash",
   "app.ready": "Listo",
+  "app.theme": "Tema",
+  "theme.system": "Sistema (Dispositivo)",
+  "theme.dark": "Oscuro",
+  "theme.light": "Claro",
   "app.language": "Idioma",
   "nav.calculator": "Calculadora Hash",
   "nav.search": "Buscar por Hash",

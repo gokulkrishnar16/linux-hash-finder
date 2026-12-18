@@ -27,7 +27,7 @@ from ...core.codec import (
 )
 from ...core.hasher import format_size
 from ...core.i18n import tr
-from ..theme import monospace_font
+from ..theme import monospace_font, set_widget_state
 
 _MAX_FILE_ENCODE_BYTES = 10 * 1024 * 1024
 
@@ -125,7 +125,7 @@ class CodecTab(QWidget):
         # Input header & editor
         in_bar = QHBoxLayout()
         self.input_label = QLabel()
-        self.input_label.setStyleSheet("font-weight: 600;")
+        self.input_label.setObjectName("FieldHeader")
         in_bar.addWidget(self.input_label)
         in_bar.addStretch()
         self.input_meta_label = QLabel()
@@ -141,7 +141,7 @@ class CodecTab(QWidget):
         # Output header & editor
         out_bar = QHBoxLayout()
         self.output_label = QLabel()
-        self.output_label.setStyleSheet("font-weight: 600;")
+        self.output_label.setObjectName("FieldHeader")
         out_bar.addWidget(self.output_label)
         out_bar.addStretch()
         self.output_meta_label = QLabel()
@@ -249,7 +249,7 @@ class CodecTab(QWidget):
         for codec_id in hints:
             spec = get_codec_spec(codec_id)
             btn = QPushButton(spec.label.split(" (", 1)[0])
-            btn.setStyleSheet("padding: 2px 8px; font-size: 11px; color: #38BDF8;")
+            btn.setProperty("chipKind", "detect")
             btn.clicked.connect(lambda _c=False, cid=codec_id: self._select_codec(cid, "decode"))
             self.detect_layout.addWidget(btn)
             self._detected_buttons.append(btn)
@@ -272,7 +272,7 @@ class CodecTab(QWidget):
         if not text:
             self.output_edit.clear()
             self._last_raw_bytes = b""
-            self.status_badge.setStyleSheet("color: #8B949E;")
+            set_widget_state(self.status_badge, "statusKind", "muted")
             self.status_badge.setText(tr("common.waiting_input"))
             self.save_bytes_btn.setEnabled(False)
             self.send_hash_btn.setEnabled(False)
@@ -284,7 +284,7 @@ class CodecTab(QWidget):
         except ValueError as exc:
             self.output_edit.clear()
             self._last_raw_bytes = b""
-            self.status_badge.setStyleSheet("color: #FF6B6B; font-weight: 600;")
+            set_widget_state(self.status_badge, "statusKind", "error")
             self.status_badge.setText(str(exc))
             self.save_bytes_btn.setEnabled(False)
             self.send_hash_btn.setEnabled(False)
@@ -295,7 +295,7 @@ class CodecTab(QWidget):
         self.output_edit.setPlainText(res.output_text)
         self.save_bytes_btn.setEnabled(bool(res.raw_bytes))
         self.send_hash_btn.setEnabled(bool(res.output_text) and not res.is_binary)
-        self.status_badge.setStyleSheet("color: #00FF9D; font-weight: 600;")
+        set_widget_state(self.status_badge, "statusKind", "ok")
         spec = get_codec_spec(codec_id)
         self.status_badge.setText(f"{spec.label} ({direction}) - {len(res.raw_bytes)} B")
         self._update_counters()
@@ -355,7 +355,7 @@ class CodecTab(QWidget):
         self.output_edit.setPlainText(encoded)
         self.save_bytes_btn.setEnabled(bool(data))
         self.send_hash_btn.setEnabled(bool(encoded))
-        self.status_badge.setStyleSheet("color: #00FF9D; font-weight: 600;")
+        set_widget_state(self.status_badge, "statusKind", "ok")
         self.status_badge.setText(f"{file_path.name} ({format_size(len(data))}) -> {spec.label}")
         self._update_counters()
         if self._status_callback:
@@ -403,6 +403,6 @@ class CodecTab(QWidget):
         self._last_raw_bytes = b""
         self.save_bytes_btn.setEnabled(False)
         self.send_hash_btn.setEnabled(False)
-        self.status_badge.setStyleSheet("color: #8B949E;")
+        set_widget_state(self.status_badge, "statusKind", "muted")
         self.status_badge.setText(tr("common.waiting_input"))
         self._update_counters()

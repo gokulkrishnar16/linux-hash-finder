@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 from hash_finder.core.updater import UpdateInfo
 from hash_finder.gui.main_window import MainWindow
 from hash_finder.gui.tabs.search_tab import _safe_csv_cell
+from hash_finder.gui.theme import active_palette
 
 
 def test_safe_csv_cell_neutralizes_formulas() -> None:
@@ -64,6 +65,15 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     assert window.layoutDirection() == Qt.LayoutDirection.RightToLeft
     window.apply_language("en")
     assert window.layoutDirection() == Qt.LayoutDirection.LeftToRight
+
+    # Test Light / Dark / System theme switching live
+    window.apply_theme("light", persist=False)
+    assert active_palette().name == "light"
+    assert "#F4F6FA" in app.styleSheet()
+    window.apply_theme("dark", persist=False)
+    assert active_palette().name == "dark"
+    assert "#0F1117" in app.styleSheet()
+    window.apply_theme("system", persist=False)
 
     # Test Encoder / Decoder tab (Tab 4) + Swap + Send to Hash Calculator
     window.switch_tab(4)

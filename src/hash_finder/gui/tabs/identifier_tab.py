@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 from ...core.i18n import tr
 from ...core.identifier import identify_hash
 from ...core.wordlist import WORDLIST_ALGORITHMS, WordlistResult
-from ..theme import monospace_font
+from ..theme import monospace_font, set_widget_state, theme_color
 from ..workers import WordlistWorker, start_worker
 
 _SAMPLE_HASHES: dict[str, str] = {
@@ -182,11 +182,13 @@ class IdentifierTab(QWidget):
 
             conf_item = QTableWidgetItem(match.confidence)
             if match.confidence == "High":
-                conf_item.setForeground(QColor("#00FF9D"))
+                kind = "success"
             elif match.confidence == "Medium":
-                conf_item.setForeground(QColor("#38BDF8"))
+                kind = "info"
             else:
-                conf_item.setForeground(QColor("#8B949E"))
+                kind = "muted"
+            conf_item.setData(Qt.ItemDataRole.UserRole, kind)
+            conf_item.setForeground(theme_color(kind))
             self.table.setItem(row, 1, conf_item)
 
             self.table.setItem(row, 2, QTableWidgetItem(match.hashcat_mode or "—"))
@@ -216,7 +218,7 @@ class IdentifierTab(QWidget):
 
         self.lookup_btn.setEnabled(False)
         self.cancel_btn.setVisible(True)
-        self.lookup_result_label.setStyleSheet("color: #8B949E;")
+        set_widget_state(self.lookup_result_label, "statusKind", "muted")
         self.lookup_result_label.setText(f"Searching {wl_path.name}...")
         self._set_status(f"Running wordlist lookup against {wl_path.name}...")
 
@@ -240,13 +242,13 @@ class IdentifierTab(QWidget):
     def _on_lookup_finished(self, result: WordlistResult) -> None:
         self._reset_ui()
         if result.found:
-            self.lookup_result_label.setStyleSheet("color: #00FF9D; font-weight: 700;")
+            set_widget_state(self.lookup_result_label, "statusKind", "ok")
             self.lookup_result_label.setText(
                 f"MATCH FOUND ({result.algorithm}) after {result.attempts:,} entries: {result.plaintext}"
             )
             self._set_status(f"Wordlist match found ({result.algorithm})")
         else:
-            self.lookup_result_label.setStyleSheet("color: #FF7B72;")
+            set_widget_state(self.lookup_result_label, "statusKind", "error")
             self.lookup_result_label.setText(
                 f"No match found across {result.attempts:,} wordlist entries (tested: {result.algorithm})."
             )
@@ -254,14 +256,21 @@ class IdentifierTab(QWidget):
 
     def _on_lookup_error(self, message: str) -> None:
         self._reset_ui()
-        self.lookup_result_label.setStyleSheet("color: #FF7B72;")
+        set_widget_state(self.lookup_result_label, "statusKind", "error")
         self.lookup_result_label.setText(f"Error: {message}")
         QMessageBox.critical(self, "Wordlist Lookup Error", message)
 
     def _on_lookup_cancelled(self) -> None:
         self._reset_ui()
-        self.lookup_result_label.setStyleSheet("color: #8B949E;")
+        set_widget_state(self.lookup_result_label, "statusKind", "muted")
         self.lookup_result_label.setText("Wordlist lookup cancelled.")
+
+    def apply_theme(self) -> None:
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, 1)
+            if item is not None:
+                kind = item.data(Qt.ItemDataRole.UserRole) or "muted"
+                item.setForeground(theme_color(str(kind)))
 
     def _cancel_lookup(self) -> None:
         if self._worker is not None:
