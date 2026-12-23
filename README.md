@@ -63,6 +63,7 @@
 | **Duplicate Finder** | Find identical files fast with a 3-stage pipeline | Parallel Size -> Partial BLAKE2b -> Full hash, dev-folder exclusions, "Keep Oldest", OS Trash / Recycle Bin |
 | **Hash Identifier** | Identify unknown hashes & run local wordlist checks | 20+ formats (`bcrypt`, `Argon2`, `yescrypt`, `$6$`, `$5$`, `$1$`, `NTLM`, `SHA-256`, `BLAKE2b`), Hashcat & John hints |
 | **Encoder / Decoder** | Encode, decode & inspect data offline | `Base64` (Standard & URL-Safe), `Base32`, `Base85`, `Hex`, `Binary`, `Decimal`, `URL`, `HTML`, `Gzip+Base64`, `ROT13`, `Morse`, `JSON`, `Epoch`, `JWT Decoder`, File -> Base64/Hex |
+| **Passwords & Entropy** | Generate CSPRNG passwords & test strength offline | Cryptographic `secrets` generator (`8-128` chars / passphrases), entropy bits, GPU crack-time estimate, 1-click OS Right-Click Menu toggle |
 
 ### Supported Algorithms & Languages
 
@@ -198,6 +199,8 @@ hash-finder identify '$2b$12$...'
 hash-finder gpg SHA256SUMS.gpg SHA256SUMS
 hash-finder encode base64 --text "linux"
 hash-finder decode jwt_inspect --text "eyJ..."
+hash-finder password generate --length 24
+hash-finder shell-menu install
 hash-finder update --check          # Check/install verified updates in terminal
 ```
 

@@ -27,6 +27,12 @@ from .hasher import (
     verify_hash,
 )
 from .identifier import HashMatch, identify_hash
+from .passwords import (
+    PasswordAnalysis,
+    analyze_password,
+    generate_passphrase,
+    generate_password,
+)
 from .scanner import (
     DEFAULT_EXCLUDED_DIRS,
     DuplicateGroup,
@@ -41,6 +47,12 @@ from .scanner import (
     parse_extensions,
 )
 from .trash import move_to_trash
+from .shell_menu import (
+    ShellMenuStatus,
+    install_shell_menu,
+    is_shell_menu_installed,
+    remove_shell_menu,
+)
 from .updater import (
     UpdateApplyResult,
     UpdateInfo,
@@ -67,11 +79,14 @@ __all__ = [
     "GpgVerificationResult",
     "HashMatch",
     "ManifestVerificationEntry",
+    "PasswordAnalysis",
     "ScanOptions",
     "SearchProgress",
+    "ShellMenuStatus",
     "UpdateApplyResult",
     "UpdateInfo",
     "WordlistResult",
+    "analyze_password",
     "apply_in_app_update",
     "check_for_updates",
     "compute_file_hashes",
@@ -87,11 +102,15 @@ __all__ = [
     "extract_linux_binary_from_tar_gz",
     "find_duplicates",
     "find_files_by_hash",
+    "generate_passphrase",
+    "generate_password",
     "get_codec_spec",
     "hash_folder_manifest",
     "identify_hash",
+    "install_shell_menu",
     "is_gpg_available",
     "is_newer_version",
+    "is_shell_menu_installed",
     "lookup_wordlist",
     "move_to_trash",
     "normalize_hash",
@@ -100,6 +119,7 @@ __all__ = [
     "parse_extensions",
     "parse_gpg_status",
     "parse_version",
+    "remove_shell_menu",
     "safe_manifest_target",
     "transform_text",
     "verify_checksum_manifest",

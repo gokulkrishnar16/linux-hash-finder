@@ -18,6 +18,7 @@ from .core.hasher import (
     verify_checksum_manifest,
 )
 from .core.identifier import identify_hash
+from .core.passwords import analyze_password, generate_passphrase, generate_password
 from .core.scanner import (
     DEFAULT_EXCLUDED_DIRS,
     ScanOptions,
@@ -26,10 +27,23 @@ from .core.scanner import (
     parse_exclude_dirs,
     parse_extensions,
 )
+from .core.shell_menu import install_shell_menu, is_shell_menu_installed, remove_shell_menu
 from .core.updater import apply_in_app_update, check_for_updates
 
 CLI_SUBCOMMANDS: frozenset[str] = frozenset(
-    {"hash", "search", "duplicates", "verify", "identify", "gpg", "update", "encode", "decode"}
+    {
+        "hash",
+        "search",
+        "duplicates",
+        "verify",
+        "identify",
+        "gpg",
+        "update",
+        "encode",
+        "decode",
+        "password",
+        "shell-menu",
+    }
 )
 
 
@@ -115,6 +129,26 @@ def _build_parser() -> argparse.ArgumentParser:
     p_dec.add_argument("--file", default=None, help="Path to file containing encoded text")
     p_dec.add_argument("--out", default=None, help="Write decoded raw bytes to file")
     p_dec.add_argument("--json", action="store_true", help="Output JSON")
+
+    # password (generate | check)
+    p_pw = sub.add_parser("password", help="Offline CSPRNG password/passphrase & entropy check")
+    pw_sub = p_pw.add_subparsers(dest="pw_action", required=True)
+    p_pw_gen = pw_sub.add_parser("generate", help="Generate password or Diceware passphrase")
+    p_pw_gen.add_argument("--length", type=int, default=20, help="Password length (default: 20)")
+    p_pw_gen.add_argument("--passphrase", action="store_true", help="Generate a word passphrase")
+    p_pw_gen.add_argument("--words", type=int, default=5, help="Passphrase word count (default: 5)")
+    p_pw_gen.add_argument("--sep", default="-", help="Passphrase separator (default: -)")
+    p_pw_gen.add_argument("--no-symbols", action="store_true", help="Exclude symbol characters")
+    p_pw_gen.add_argument("--json", action="store_true", help="Output JSON")
+
+    p_pw_chk = pw_sub.add_parser("check", help="Analyze offline password strength & entropy")
+    p_pw_chk.add_argument("value", nargs="?", default=None, help="Password text (or pipe via stdin)")
+    p_pw_chk.add_argument("--json", action="store_true", help="Output JSON")
+
+    # shell-menu (status | install | remove)
+    p_sm = sub.add_parser("shell-menu", help="Manage OS right-click file manager context menu")
+    p_sm.add_argument("action", choices=("status", "install", "remove"), help="Action to run")
+    p_sm.add_argument("--json", action="store_true", help="Output JSON")
 
     return parser
 
@@ -421,6 +455,78 @@ def run_cli(argv: list[str]) -> int:
             )
         else:
             print(res.output_text)
+        return 0
+
+    if args.command == "password":
+        if args.pw_action == "generate":
+            if args.passphrase:
+                secret = generate_passphrase(word_count=args.words, separator=args.sep)
+            else:
+                secret = generate_password(length=args.length, use_symbols=not args.no_symbols)
+            info = analyze_password(secret)
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "value": secret,
+                            "length": info.length,
+                            "entropy_bits": info.entropy_bits,
+                            "rating": info.rating,
+                            "crack_time_estimate": info.crack_time_estimate,
+                        },
+                        indent=2,
+                    )
+                )
+            else:
+                print(f"{secret}  ({info.rating}, {info.entropy_bits:.1f} bits)")
+            return 0
+
+        candidate = args.value if args.value is not None else sys.stdin.read().rstrip("\r\n")
+        info = analyze_password(candidate)
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "length": info.length,
+                        "pool_size": info.pool_size,
+                        "entropy_bits": info.entropy_bits,
+                        "score": info.score,
+                        "rating": info.rating,
+                        "crack_time_estimate": info.crack_time_estimate,
+                        "warnings": list(info.warnings),
+                        "suggestions": list(info.suggestions),
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(f"{info.rating} ({info.entropy_bits:.1f} bits) - {info.crack_time_estimate}")
+        return 0
+
+    if args.command == "shell-menu":
+        if args.action == "status":
+            installed = is_shell_menu_installed()
+            msg = "Installed" if installed else "Not installed"
+            if args.json:
+                print(json.dumps({"installed": installed, "message": msg}, indent=2))
+            else:
+                print(msg)
+            return 0
+        res_sm = install_shell_menu() if args.action == "install" else remove_shell_menu()
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "installed": res_sm.installed,
+                        "platform": res_sm.platform_name,
+                        "targets": list(res_sm.targets),
+                        "message": res_sm.message,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(res_sm.message)
         return 0
 
     return 2

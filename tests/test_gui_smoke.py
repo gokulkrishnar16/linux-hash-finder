@@ -28,8 +28,8 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
     window = MainWindow(initial_path=tmp_path)
 
-    # Switch through all 5 tabs
-    for idx in range(5):
+    # Switch through all 6 tabs
+    for idx in range(6):
         window.switch_tab(idx)
         assert window.stack.currentIndex() == idx
 
@@ -87,6 +87,17 @@ def test_main_window_smoke(tmp_path: Path) -> None:
     app.processEvents()
     assert window.stack.currentIndex() == 0
     assert window.calculator_tab.text_input.toPlainText() == "linux"
+
+    # Test Passwords & Entropy tab (Tab 5) + sidebar context menu button label
+    window.switch_tab(5)
+    assert len(window.password_tab.generated_edit.text()) == 20
+    window.password_tab.mode_combo.setCurrentIndex(1)
+    app.processEvents()
+    assert "-" in window.password_tab.generated_edit.text()
+    window.password_tab.send_hash_btn.click()
+    app.processEvents()
+    assert window.stack.currentIndex() == 0
+    assert window.shell_menu_btn.text() in ("Add Right-Click Menu", "Remove Right-Click Menu")
 
     # Test update notification banner show/hide + in-app progress widgets
     assert window.update_banner.isVisible() is False

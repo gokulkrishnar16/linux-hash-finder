@@ -120,3 +120,18 @@ def test_cli_subcommands_end_to_end(tmp_path: Path, capsys) -> None:
     assert run_cli(["decode", "base64", "--text", "bGludXg=", "--json"]) == 0
     out_dec = json.loads(capsys.readouterr().out)
     assert out_dec["output"] == "linux"
+
+    # 8. password generate & check --json
+    assert run_cli(["password", "generate", "--length", "18", "--json"]) == 0
+    out_pw = json.loads(capsys.readouterr().out)
+    assert out_pw["length"] == 18
+    assert out_pw["entropy_bits"] > 60
+
+    assert run_cli(["password", "check", "password1234", "--json"]) == 0
+    out_chk = json.loads(capsys.readouterr().out)
+    assert out_chk["rating"] == "Very Weak"
+
+    # 9. shell-menu status --json
+    assert run_cli(["shell-menu", "status", "--json"]) == 0
+    out_sm = json.loads(capsys.readouterr().out)
+    assert isinstance(out_sm["installed"], bool)

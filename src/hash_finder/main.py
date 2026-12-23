@@ -17,7 +17,7 @@ def _parse_gui_args(argv: list[str] | None = None) -> argparse.Namespace:
         description=(
             "Cross-platform GUI & headless CLI for file hashing, target-hash search, "
             "duplicate detection, manifest/GPG verification, and hash identification. "
-            "CLI subcommands: hash, search, duplicates, verify, identify, gpg, update, encode, decode."
+            "CLI subcommands: hash, search, duplicates, verify, identify, gpg, update, encode, decode, password, shell-menu."
         ),
     )
     parser.add_argument(

@@ -26,6 +26,11 @@ from PySide6.QtWidgets import (
 
 from .. import __app_name__, __version__
 from ..core.i18n import SUPPORTED_LANGUAGES, is_rtl, set_language, tr
+from ..core.shell_menu import (
+    install_shell_menu,
+    is_shell_menu_installed,
+    remove_shell_menu,
+)
 from ..core.updater import (
     UpdateApplyResult,
     UpdateInfo,
@@ -38,6 +43,7 @@ from .tabs.calculator_tab import CalculatorTab
 from .tabs.codec_tab import CodecTab
 from .tabs.duplicates_tab import DuplicatesTab
 from .tabs.identifier_tab import IdentifierTab
+from .tabs.password_tab import PasswordTab
 from .tabs.search_tab import SearchTab
 from .theme import THEME_MODES, apply_app_theme
 from .workers import UpdateCheckWorker, UpdateInstallWorker, start_worker
@@ -104,6 +110,8 @@ class MainWindow(QMainWindow):
         self.identifier_tab = IdentifierTab(self._set_status)
         self.codec_tab = CodecTab(self._set_status)
         self.codec_tab.send_to_hash_requested.connect(self._send_text_to_calculator)
+        self.password_tab = PasswordTab(self._set_status)
+        self.password_tab.send_to_hash_requested.connect(self._send_text_to_calculator)
 
         self._tabs = [
             ("nav.calculator", self.calculator_tab),
@@ -111,6 +119,7 @@ class MainWindow(QMainWindow):
             ("nav.duplicates", self.duplicates_tab),
             ("nav.identifier", self.identifier_tab),
             ("nav.codec", self.codec_tab),
+            ("nav.passwords", self.password_tab),
         ]
 
         self.nav_group = QButtonGroup(self)
@@ -137,6 +146,10 @@ class MainWindow(QMainWindow):
         self.check_update_btn = QPushButton()
         self.check_update_btn.clicked.connect(lambda: self.check_updates_async(manual=True))
         side_layout.addWidget(self.check_update_btn)
+
+        self.shell_menu_btn = QPushButton()
+        self.shell_menu_btn.clicked.connect(self._toggle_shell_menu)
+        side_layout.addWidget(self.shell_menu_btn)
 
         side_layout.addSpacing(4)
         self.theme_label = QLabel()
@@ -223,6 +236,22 @@ class MainWindow(QMainWindow):
 
     def _on_auto_update_toggled(self, checked: bool) -> None:
         save_auto_update_pref(checked)
+
+    def _refresh_shell_menu_btn(self) -> None:
+        installed = is_shell_menu_installed()
+        self.shell_menu_btn.setText(tr("menu.remove" if installed else "menu.add"))
+
+    def _toggle_shell_menu(self) -> None:
+        try:
+            if is_shell_menu_installed():
+                res = remove_shell_menu()
+            else:
+                res = install_shell_menu()
+        except Exception as exc:
+            QMessageBox.warning(self, tr("app.title"), str(exc))
+            return
+        self._refresh_shell_menu_btn()
+        self._set_status(res.message)
 
     def check_updates_async(self, manual: bool = False) -> None:
         """Start a non-blocking GitHub Releases check in a background thread."""
@@ -421,6 +450,7 @@ class MainWindow(QMainWindow):
         self.subtitle_label.setText(tr("app.subtitle"))
         self.auto_update_cb.setText(tr("update.auto_check"))
         self.check_update_btn.setText(tr("update.check_btn"))
+        self._refresh_shell_menu_btn()
         self.update_download_btn.setText(tr("update.download"))
         self.update_dismiss_btn.setText(tr("update.dismiss"))
         if self._latest_update_info is not None and self._latest_update_info.update_available:
