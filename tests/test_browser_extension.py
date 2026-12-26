@@ -34,6 +34,10 @@ def test_extension_manifests_and_csp_hygiene() -> None:
     assert chrome_manifest["background"]["service_worker"] == "background.js"
     assert ff_manifest["background"]["scripts"] == ["background.js"]
     assert ff_manifest["browser_specific_settings"]["gecko"]["id"]
+    assert ff_manifest["browser_specific_settings"]["gecko"]["strict_min_version"] == "140.0"
+    assert ff_manifest["browser_specific_settings"]["gecko"]["data_collection_permissions"] == {
+        "required": ["none"]
+    }
 
     # Strict minimal permissions (zero <all_urls> or remote hosts)
     assert chrome_manifest["permissions"] == ["contextMenus", "storage"]
@@ -60,6 +64,9 @@ def test_build_extension_archives_creates_valid_zips(tmp_path: Path) -> None:
         f_manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
         assert f_manifest["background"]["scripts"] == ["background.js"]
         assert "browser_specific_settings" in f_manifest
+        assert f_manifest["browser_specific_settings"]["gecko"]["data_collection_permissions"] == {
+            "required": ["none"]
+        }
         assert "popup.js" in zf.namelist()
 
 
