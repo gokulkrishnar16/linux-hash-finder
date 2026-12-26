@@ -83,6 +83,8 @@ No Python setup required. Always download the **[Latest Release](https://github.
 | **Linux (Debian/Ubuntu/Kali)** | [`linux-hash-finder_<ver>_amd64.deb`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest) | Native `.deb` package (`sudo apt install ./linux-hash-finder_*.deb`) |
 | **Linux (Portable AppImage)** | [`hash-finder-linux-x86_64.AppImage`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/hash-finder-linux-x86_64.AppImage) | Portable single-file AppImage (`chmod +x` and run on any distro) |
 | **Linux (Tarball)** | [`hash-finder-linux-x86_64.tar.gz`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/hash-finder-linux-x86_64.tar.gz) | Standalone binary + `.desktop` file + SVG icon |
+| **Browser Extension (Chrome/Edge/Brave)** | [`hash-finder-extension-chrome-edge.zip`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/hash-finder-extension-chrome-edge.zip) | 100% offline MV3 extension (file/text verify, right-click decode, JWT, passwords) |
+| **Browser Extension (Firefox)** | [`hash-finder-extension-firefox.zip`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/hash-finder-extension-firefox.zip) | Firefox MV3 add-on (`manifest.firefox.json`) |
 | **Verification** | [`SHA256SUMS.txt`](https://github.com/gokulkrishnar16/linux-hash-finder/releases/latest/download/SHA256SUMS.txt) | Verify downloaded binaries before running |
 
 > [!TIP]
@@ -170,6 +172,16 @@ hash-finder
 ```
 
 </details>
+
+---
+
+### Browser Extension (Chrome, Edge, Brave & Firefox)
+
+Run **Hash & Verify**, **Identify Hash**, **Encode / Decode (Base64, Hex, URL, JWT)**, and **Password & Entropy** offline inside your browser (`browser-extension/`, zero remote calls, minimal `contextMenus` + `storage` permissions only):
+
+- **Chrome / Edge / Brave:** Open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, click **Load unpacked**, and select the `browser-extension/` folder (or extract `hash-finder-extension-chrome-edge.zip` from Releases).
+- **Firefox:** Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...**, and choose `browser-extension/manifest.firefox.json` (or package with `python packaging/build_extension.py`).
+- **Right-Click Webpage Selection:** Highlight any hash, checksum, Base64 string, or JWT on any webpage, right-click, and pick **Identify Hash Format**, **Use as Expected Checksum**, or **Decode**.
 
 ---
 

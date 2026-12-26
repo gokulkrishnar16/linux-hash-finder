@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Linux Hash Finder",
+  "short_name": "Hash Finder",
+  "version": "1.8.0",
+  "description": "100% offline SHA-256/MD5/SHA-1/CRC32 file & text verifier, hash identifier, Base64/Hex/JWT decoder, and password entropy tool.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Linux Hash Finder",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "contextMenus",
+    "storage"
+  ]
+}

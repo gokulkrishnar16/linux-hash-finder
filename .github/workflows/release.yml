@@ -97,6 +97,10 @@ jobs:
           chmod +x appimagetool.AppImage
           ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool.AppImage "${APPDIR}" "dist/hash-finder-linux-x86_64.AppImage"
 
+      - name: Package Chromium/Edge and Firefox extension archives
+        run: |
+          python packaging/build_extension.py
+
       - name: Upload Linux release artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -105,6 +109,8 @@ jobs:
             dist/hash-finder-linux-x86_64.tar.gz
             dist/linux-hash-finder_*.deb
             dist/hash-finder-linux-x86_64.AppImage
+            dist/hash-finder-extension-chrome-edge.zip
+            dist/hash-finder-extension-firefox.zip
 
   build-windows:
     runs-on: windows-latest

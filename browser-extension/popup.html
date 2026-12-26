@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linux Hash Finder</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body data-theme="dark">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" width="24" height="24" alt="Hash Finder" />
+        <div>
+          <div class="brand-title">Hash Finder</div>
+          <div class="brand-sub">100% Offline • Zero Telemetry</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <select id="themeSelect" class="select-sm" aria-label="Theme">
+          <option value="system">System</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+        <button id="openTabBtn" class="btn btn-sm" title="Open in full browser tab for large files">Full Tab</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="hash">Hash &amp; Verify</button>
+      <button class="tab-btn" data-tab="identify">Identify</button>
+      <button class="tab-btn" data-tab="codec">Encode / Decode</button>
+      <button class="tab-btn" data-tab="password">Password</button>
+    </nav>
+
+    <main class="content">
+      <!-- TAB 1: HASH & VERIFY -->
+      <section id="tab-hash" class="tab-panel active">
+        <div class="row-between">
+          <div class="seg-group">
+            <button id="modeFileBtn" class="btn btn-sm active">File</button>
+            <button id="modeTextBtn" class="btn btn-sm">Text</button>
+          </div>
+          <label class="checkbox-lbl">
+            <input type="checkbox" id="uppercaseCb" /> Uppercase
+          </label>
+        </div>
+
+        <div id="filePanel" class="panel-box">
+          <div id="dropZone" class="drop-zone">
+            <div class="drop-title">Drop a downloaded file here</div>
+            <div class="drop-sub">Streams MD5, SHA-1, SHA-256, CRC32 locally in 1 MiB chunks</div>
+            <div class="row-center">
+              <button id="pickFileBtn" class="btn btn-primary btn-sm">Choose File...</button>
+              <input type="file" id="fileInput" hidden />
+            </div>
+            <div id="fileInfo" class="muted-sm"></div>
+            <progress id="hashProgress" class="progress-bar hidden" value="0" max="100"></progress>
+          </div>
+        </div>
+
+        <div id="textPanel" class="panel-box hidden">
+          <textarea id="hashTextInput" rows="3" placeholder="Type or paste UTF-8 text to hash live..."></textarea>
+        </div>
+
+        <div class="table-wrap">
+          <table class="digest-table">
+            <thead>
+              <tr><th>Algorithm</th><th>Digest</th><th></th></tr>
+            </thead>
+            <tbody id="digestRows"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <label class="field-lbl" for="expectedInput">Verify Against Expected Checksum</label>
+          <div class="row-gap">
+            <input id="expectedInput" type="text" placeholder="Paste SHA-256 / SHA-1 / MD5 / CRC32..." />
+            <span id="verifyBadge" class="badge idle">Waiting</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: IDENTIFY HASH -->
+      <section id="tab-identify" class="tab-panel">
+        <div class="row-gap">
+          <input id="idInput" type="text" placeholder="Paste unknown hash ($6$..., $2b$..., SHA-256, MD5, JWT...)" />
+          <button id="idClearBtn" class="btn btn-sm">Clear</button>
+        </div>
+        <div class="chip-row">
+          <span class="muted-sm">Samples:</span>
+          <button class="chip-btn" data-sample-id="sha256">SHA-256</button>
+          <button class="chip-btn" data-sample-id="md5">MD5</button>
+          <button class="chip-btn" data-sample-id="bcrypt">bcrypt</button>
+          <button class="chip-btn" data-sample-id="sha512crypt">sha512crypt</button>
+          <span id="idLen" class="muted-sm ml-auto">0 chars</span>
+        </div>
+        <div class="table-wrap">
+          <table class="digest-table">
+            <thead>
+              <tr><th>Format</th><th>Conf.</th><th>Hashcat</th><th>John</th></tr>
+            </thead>
+            <tbody id="idRows"></tbody>
+          </table>
+        </div>
+        <div id="idDesc" class="muted-sm"></div>
+      </section>
+
+      <!-- TAB 3: ENCODE / DECODE -->
+      <section id="tab-codec" class="tab-panel">
+        <div class="row-gap">
+          <select id="codecSelect"></select>
+          <select id="codecDir">
+            <option value="encode">Encode</option>
+            <option value="decode">Decode</option>
+          </select>
+          <button id="codecSwapBtn" class="btn btn-sm">Swap</button>
+          <button id="codecClearBtn" class="btn btn-sm">Clear</button>
+        </div>
+        <div id="detectBar" class="chip-row hidden">
+          <span class="muted-sm">Detected:</span>
+          <div id="detectChips" class="chip-row"></div>
+        </div>
+        <textarea id="codecInput" rows="4" placeholder="Paste text, Base64, Hex, URL, Binary, JWT, JSON, or Epoch..."></textarea>
+        <textarea id="codecOutput" rows="5" readonly placeholder="Converted output..."></textarea>
+        <div class="row-between">
+          <span id="codecStatus" class="muted-sm">Waiting for input</span>
+          <div class="row-gap">
+            <button id="codecCopyBtn" class="btn btn-primary btn-sm">Copy</button>
+            <button id="codecHashBtn" class="btn btn-sm">Hash Output</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PASSWORD & ENTROPY -->
+      <section id="tab-password" class="tab-panel">
+        <div class="card">
+          <div class="row-between">
+            <select id="pwMode">
+              <option value="password">Random Password</option>
+              <option value="passphrase">Word Passphrase</option>
+            </select>
+            <div class="row-gap">
+              <label class="muted-sm" for="pwLength">Len:</label>
+              <input id="pwLength" type="number" min="4" max="128" value="20" class="num-input" />
+            </div>
+          </div>
+          <div id="pwFlags" class="chip-row">
+            <label class="checkbox-lbl"><input type="checkbox" id="pwUpper" checked /> A-Z</label>
+            <label class="checkbox-lbl"><input type="checkbox" id="pwLower" checked /> a-z</label>
+            <label class="checkbox-lbl"><input type="checkbox" id="pwDigits" checked /> 0-9</label>
+            <label class="checkbox-lbl"><input type="checkbox" id="pwSymbols" checked /> !@#</label>
+            <label class="checkbox-lbl"><input type="checkbox" id="pwNoAmb" checked /> No 0O1lI</label>
+          </div>
+          <div class="row-gap">
+            <input id="pwOutput" type="text" readonly />
+            <button id="pwGenBtn" class="btn btn-primary btn-sm">Generate</button>
+            <button id="pwCopyBtn" class="btn btn-sm">Copy</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <label class="field-lbl" for="pwCheckInput">Entropy &amp; Strength Check</label>
+          <div class="row-gap">
+            <input id="pwCheckInput" type="password" placeholder="Type or test password strength..." />
+            <label class="checkbox-lbl"><input type="checkbox" id="pwShowCb" /> Show</label>
+          </div>
+          <progress id="pwBar" class="progress-bar" value="0" max="100"></progress>
+          <div class="row-between">
+            <span id="pwRating" class="badge idle">Waiting</span>
+            <span id="pwMeta" class="muted-sm">0 chars • 0 bits</span>
+          </div>
+          <div id="pwWarn" class="muted-sm"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
