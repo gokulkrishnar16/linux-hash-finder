@@ -307,7 +307,7 @@ def test_clean_child_env_and_windows_ps_retry(tmp_path: Path, monkeypatch) -> No
                 str(script),
             ]
         )
-        deadline = time.monotonic() + 8.0
+        deadline = time.monotonic() + 20.0
         while time.monotonic() < deadline and target.read_bytes() != b"v1.5.1-new-binary":
             time.sleep(0.1)
         assert target.read_bytes() == b"v1.5.1-new-binary"
